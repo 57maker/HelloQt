@@ -1,6 +1,8 @@
 cmake_minimum_required(VERSION 3.16)
 
-project(qml_hello VERSION 0.1 LANGUAGES CXX)
+get_filename_component(DIR_NAME "${CMAKE_CURRENT_SOURCE_DIR}" NAME)
+
+project(${DIR_NAME} VERSION 0.1 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -13,7 +15,7 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.8)
     qt_policy(SET QTP0004 NEW)
 endif()
 
-qt_add_executable(app_hello
+qt_add_executable(${PROJECT_NAME}
     inc/Backend.h
     src/main.cpp
 )
@@ -27,7 +29,7 @@ set_source_files_properties(
         QT_QML_SINGLETON_TYPE TRUE
 )
 
-qt_add_qml_module(app_hello
+qt_add_qml_module(${PROJECT_NAME}
     URI HelloApp
     VERSION 1.0
     QML_FILES
@@ -38,19 +40,19 @@ qt_add_qml_module(app_hello
         qml/AppTheme/M3Typography.qml
 )
 
-qt_add_resources(app_hello "app_fonts"
+qt_add_resources(${PROJECT_NAME} "app_fonts"
     BIG_RESOURCES
     PREFIX "/"
     FILES
         assets/fonts/NotoSansTC-VariableFont_wght.ttf
 )
 
-target_include_directories(app_hello
+target_include_directories(${PROJECT_NAME}
     PRIVATE
         ${CMAKE_CURRENT_SOURCE_DIR}/inc
 )
 
-target_link_libraries(app_hello
+target_link_libraries(${PROJECT_NAME}
     PRIVATE
         Qt6::Core
         Qt6::Gui
