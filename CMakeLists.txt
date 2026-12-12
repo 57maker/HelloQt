@@ -15,6 +15,9 @@ if(Qt6_VERSION VERSION_GREATER_EQUAL 6.8)
     qt_policy(SET QTP0004 NEW)
 endif()
 
+# 定義 QML 模組的 URI
+set(QML_MODULE_URI "AppModule")
+
 qt_add_executable(${PROJECT_NAME}
     inc/Backend.h
     src/main.cpp
@@ -30,7 +33,7 @@ set_source_files_properties(
 )
 
 qt_add_qml_module(${PROJECT_NAME}
-    URI HelloApp
+    URI ${QML_MODULE_URI}
     VERSION 1.0
     QML_FILES
         qml/Main.qml
@@ -45,6 +48,11 @@ qt_add_resources(${PROJECT_NAME} "app_fonts"
     PREFIX "/"
     FILES
         assets/fonts/NotoSansTC-VariableFont_wght.ttf
+)
+
+target_compile_definitions(${PROJECT_NAME}
+    PRIVATE
+        QML_MODULE_URI="${QML_MODULE_URI}"
 )
 
 target_include_directories(${PROJECT_NAME}

@@ -8,7 +8,7 @@ PROJECT_NAME="$(basename "${PROJECT_DIR}")"
 APP_NAME="${PROJECT_NAME}"
 NFS_SRC="~/Projects/${PROJECT_NAME}"
 RAM_BUILD="/dev/shm/${PROJECT_NAME}-build"
-TARGET_DIR="~/${PROJECT_NAME}"
+TARGET_DIR="/dev/shm"
 
 echo "=== [1/3] 在 Pi 4 的純 RAM 執行 32-bit 增量編譯 ==="
 ssh rpi4-build-server "

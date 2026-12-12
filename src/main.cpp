@@ -28,7 +28,7 @@ int main(int argc, char *argv[])
         []() { QCoreApplication::exit(-1); },
         Qt::QueuedConnection);
 
-    engine.loadFromModule("HelloApp", "Main");
+    engine.loadFromModule(QML_MODULE_URI, "Main");
 
     return app.exec();
 }
