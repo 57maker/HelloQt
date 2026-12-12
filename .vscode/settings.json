@@ -1,0 +1,9 @@
+{
+    "files.watcherExclude": {
+        "**/dist/**": true
+    },
+    "C_Cpp.default.compileCommands": [
+        "/dev/shm/${workspaceFolderBasename}-build/compile_commands.json"
+    ],
+    "cmake.useCMakePresets": "always"
+}

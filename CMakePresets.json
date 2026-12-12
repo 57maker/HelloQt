@@ -1,0 +1,34 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {
+      "name": "pi5-debug",
+      "displayName": "Pi 5 Local Debug (RAM)",
+      "binaryDir": "/dev/shm/${sourceDirName}-build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+      }
+    },
+    {
+      "name": "pi4-release",
+      "displayName": "Pi 4 ARMHF Release (RAM)",
+      "binaryDir": "/dev/shm/${sourceDirName}-build",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release"
+      }
+    }
+  ],
+  "buildPresets": [
+    {
+      "name": "pi5-debug",
+      "configurePreset": "pi5-debug",
+      "jobs": 4
+    },
+    {
+      "name": "pi4-release",
+      "configurePreset": "pi4-release",
+      "jobs": 4
+    }
+  ]
+}
