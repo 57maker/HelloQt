@@ -37,6 +37,7 @@ qt_add_qml_module(${PROJECT_NAME}
     VERSION 1.0
     QML_FILES
         qml/Main.qml
+        qml/AppTheme/m3_engine.mjs
         qml/AppTheme/M3Color.qml
         qml/AppTheme/M3Shape.qml
         qml/AppTheme/M3Spacing.qml
