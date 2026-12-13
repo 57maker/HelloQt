@@ -1,136 +1,209 @@
 pragma Singleton
 import QtQuick
+import "m3_engine.mjs" as M3_ENGINE
 
 QtObject {
     id: root
 
     // =========================================================================
-    // 1. 外部控制介面（只需修改這兩個屬性，整支 App 自動重算所有色票）
+    // 1. 外部控制介面（修改任一屬性，整套色票單次原子重算）
     // =========================================================================
-    property color seedColor: "#0061A4"   // 外部給定的主色（支援 Hex 字串或 QColor）
-    property bool isDark: false           // 淺色 / 深色模式切換
+    property color seedColor: "#949C81"     // 品牌主色（支援 Hex 或 QColor）
+    property bool isDark: false             // 淺色 / 深色模式切換
+
+    // 對比等級：0.0 = Standard, 0.5 = Medium, 1.0 = High
+    property real contrastLevel: 0.0
+
+    // M3 風格變體：
+    // "tonalSpot"(標準預設) | "expressive" | "vibrant" | "neutral" |
+    // "monochrome" | "fidelity" | "content" | "rainbow" | "fruitSalad"
+    property string variant: "tonalSpot"
+
+    // 規範版本："2025"(M3 Expressive 最新版) | "2021"(早期基準版)
+    property string specVersion: "2025"
+
+    // 平台表面風格："phone"(標準深色表面) | "watch"(AMOLED 深黑高對比表面)
+    property string platform: "phone"
+
+    // 擴充語意狀態色基準與色相調和（Blend.harmonize）開關
+    property bool harmonizeStatusColors: true
+    property color successSeedColor: "#2E7D32"
+    property color warningSeedColor: "#ED6C02"
+    property color infoSeedColor:    "#0288D1"
 
     // =========================================================================
-    // 2. 內部色彩空間轉換引擎（RGB -> Hue/Sat -> CIE L* Tone 鎖定）
+    // 2. 內部單次計算快取（避免 60+ 屬性重複實例化 DynamicScheme）
     // =========================================================================
-    readonly property var _seedInfo: _extractHueSat(seedColor)
-    readonly property real _hue: _seedInfo.hue
-    // 若外部傳入純灰階（飽和度趨近 0），自動抑制彩度避免色偏
-    readonly property real _chromaScale: Math.min(1.0, _seedInfo.sat / 0.25)
+    readonly property var _theme: M3_ENGINE.generateM3Theme({
+        r: Math.round(seedColor.r * 255),
+        g: Math.round(seedColor.g * 255),
+        b: Math.round(seedColor.b * 255),
+        isDark: isDark,
+        contrastLevel: contrastLevel,
+        variant: variant,
+        specVersion: specVersion,
+        platform: platform,
+        harmonizeStatusColors: harmonizeStatusColors,
+        successR: Math.round(successSeedColor.r * 255),
+        successG: Math.round(successSeedColor.g * 255),
+        successB: Math.round(successSeedColor.b * 255),
+        warningR: Math.round(warningSeedColor.r * 255),
+        warningG: Math.round(warningSeedColor.g * 255),
+        warningB: Math.round(warningSeedColor.b * 255),
+        infoR:    Math.round(infoSeedColor.r * 255),
+        infoG:    Math.round(infoSeedColor.g * 255),
+        infoB:    Math.round(infoSeedColor.b * 255)
+    })
 
-    function _extractHueSat(c) {
-        let r = c.r, g = c.g, b = c.b
-        let max = Math.max(r, g, b)
-        let min = Math.min(r, g, b)
-        let d = max - min
-        let h = 0.0
-        if (d > 0.0001) {
-            if (max === r)      h = ((g - b) / d + (g < b ? 6.0 : 0.0)) * 60.0
-            else if (max === g) h = ((b - r) / d + 2.0) * 60.0
-            else                h = ((r - g) / d + 4.0) * 60.0
-        }
-        let l = (max + min) * 0.5
-        let s = (d === 0.0) ? 0.0 : d / (1.0 - Math.abs(2.0 * l - 1.0))
-        return { hue: h, sat: s }
+    function _toColor(argb) {
+        const a = ((argb >>> 24) & 0xff) / 255.0
+        const r = ((argb >>> 16) & 0xff) / 255.0
+        const g = ((argb >>> 8)  & 0xff) / 255.0
+        const b = ( argb         & 0xff) / 255.0
+        return Qt.rgba(r, g, b, a)
     }
 
-    // 核心函式：給定色相 (0~360)、飽和度 (0~1) 與感知明度 Tone (0~100)
-    // 透過 10 次二分搜尋匹配 CIE L* 相對亮度，確保黃色與藍色在相同 Tone 下具備相同對比度
-    function toneColor(hueDeg, saturation, tone, applyGrayGuard = true) {
-        let t = Math.max(0.0, Math.min(100.0, tone))
-        if (t <= 0.0) return Qt.rgba(0, 0, 0, 1)
-        if (t >= 100.0) return Qt.rgba(1, 1, 1, 1)
-
-        let h = (((hueDeg % 360.0) + 360.0) % 360.0) / 360.0
-        let sat = Math.max(0.0, Math.min(1.0, saturation * (applyGrayGuard ? _chromaScale : 1.0)))
-
-        // CIE L* 轉線性相對亮度 Y (0.0 ~ 1.0)
-        let targetY = (t > 8.0) ? Math.pow((t + 16.0) / 116.0, 3.0) : (t / 903.3)
-
-        let low = 0.0, high = 1.0, mid = 0.5
-        for (let i = 0; i < 10; ++i) {
-            mid = (low + high) * 0.5
-            let cand = Qt.hsla(h, sat, mid, 1.0)
-            let rl = cand.r <= 0.04045 ? cand.r / 12.92 : Math.pow((cand.r + 0.055) / 1.055, 2.4)
-            let gl = cand.g <= 0.04045 ? cand.g / 12.92 : Math.pow((cand.g + 0.055) / 1.055, 2.4)
-            let bl = cand.b <= 0.04045 ? cand.b / 12.92 : Math.pow((cand.b + 0.055) / 1.055, 2.4)
-            let y = 0.2126 * rl + 0.7152 * gl + 0.0722 * bl
-
-            if (y < targetY) low = mid
-            else high = mid
-        }
-        return Qt.hsla(h, sat, mid, 1.0)
-    }
-
     // =========================================================================
-    // 3. M3 完整語意色彩角色（Semantic Color Roles）
+    // 3. M3 核心語意色角色（Primary / Secondary / Tertiary / Error + Fixed）
     // =========================================================================
 
-    // --- Primary 主色調盤 (色相 = H, 高彩度) ---
-    readonly property color primary:            isDark ? toneColor(_hue, 0.75, 80) : toneColor(_hue, 0.75, 40)
-    readonly property color onPrimary:          isDark ? toneColor(_hue, 0.75, 20) : toneColor(_hue, 0.75, 100)
-    readonly property color primaryContainer:   isDark ? toneColor(_hue, 0.65, 30) : toneColor(_hue, 0.70, 90)
-    readonly property color onPrimaryContainer: isDark ? toneColor(_hue, 0.70, 90) : toneColor(_hue, 0.80, 10)
+    // --- Primary ---
+    readonly property color primary:               _toColor(_theme.roles.primary)
+    readonly property color onPrimary:             _toColor(_theme.roles.onPrimary)
+    readonly property color primaryContainer:      _toColor(_theme.roles.primaryContainer)
+    readonly property color onPrimaryContainer:    _toColor(_theme.roles.onPrimaryContainer)
+    readonly property color primaryDim:            _toColor(_theme.roles.primaryDim) // Spec 2025
+    readonly property color primaryFixed:          _toColor(_theme.roles.primaryFixed)
+    readonly property color primaryFixedDim:       _toColor(_theme.roles.primaryFixedDim)
+    readonly property color onPrimaryFixed:        _toColor(_theme.roles.onPrimaryFixed)
+    readonly property color onPrimaryFixedVariant: _toColor(_theme.roles.onPrimaryFixedVariant)
 
-    // --- Secondary 輔色調盤 (色相 = H, 低彩度) ---
-    readonly property color secondary:            isDark ? toneColor(_hue, 0.28, 80) : toneColor(_hue, 0.28, 40)
-    readonly property color onSecondary:          isDark ? toneColor(_hue, 0.28, 20) : toneColor(_hue, 0.28, 100)
-    readonly property color secondaryContainer:   isDark ? toneColor(_hue, 0.26, 30) : toneColor(_hue, 0.30, 90)
-    readonly property color onSecondaryContainer: isDark ? toneColor(_hue, 0.30, 90) : toneColor(_hue, 0.35, 10)
+    // --- Secondary ---
+    readonly property color secondary:               _toColor(_theme.roles.secondary)
+    readonly property color onSecondary:             _toColor(_theme.roles.onSecondary)
+    readonly property color secondaryContainer:      _toColor(_theme.roles.secondaryContainer)
+    readonly property color onSecondaryContainer:    _toColor(_theme.roles.onSecondaryContainer)
+    readonly property color secondaryDim:            _toColor(_theme.roles.secondaryDim) // Spec 2025
+    readonly property color secondaryFixed:          _toColor(_theme.roles.secondaryFixed)
+    readonly property color secondaryFixedDim:       _toColor(_theme.roles.secondaryFixedDim)
+    readonly property color onSecondaryFixed:        _toColor(_theme.roles.onSecondaryFixed)
+    readonly property color onSecondaryFixedVariant: _toColor(_theme.roles.onSecondaryFixedVariant)
 
-    // --- Tertiary 強調色調盤 (色相 = H + 60°, 中彩度) ---
-    readonly property color tertiary:            isDark ? toneColor(_hue + 60, 0.45, 80) : toneColor(_hue + 60, 0.45, 40)
-    readonly property color onTertiary:          isDark ? toneColor(_hue + 60, 0.45, 20) : toneColor(_hue + 60, 0.45, 100)
-    readonly property color tertiaryContainer:   isDark ? toneColor(_hue + 60, 0.40, 30) : toneColor(_hue + 60, 0.45, 90)
-    readonly property color onTertiaryContainer: isDark ? toneColor(_hue + 60, 0.45, 90) : toneColor(_hue + 60, 0.50, 10)
+    // --- Tertiary ---
+    readonly property color tertiary:               _toColor(_theme.roles.tertiary)
+    readonly property color onTertiary:             _toColor(_theme.roles.onTertiary)
+    readonly property color tertiaryContainer:      _toColor(_theme.roles.tertiaryContainer)
+    readonly property color onTertiaryContainer:    _toColor(_theme.roles.onTertiaryContainer)
+    readonly property color tertiaryDim:            _toColor(_theme.roles.tertiaryDim) // Spec 2025
+    readonly property color tertiaryFixed:          _toColor(_theme.roles.tertiaryFixed)
+    readonly property color tertiaryFixedDim:       _toColor(_theme.roles.tertiaryFixedDim)
+    readonly property color onTertiaryFixed:        _toColor(_theme.roles.onTertiaryFixed)
+    readonly property color onTertiaryFixedVariant: _toColor(_theme.roles.onTertiaryFixedVariant)
+
+    // --- Error ---
+    readonly property color error:            _toColor(_theme.roles.error)
+    readonly property color onError:          _toColor(_theme.roles.onError)
+    readonly property color errorContainer:   _toColor(_theme.roles.errorContainer)
+    readonly property color onErrorContainer: _toColor(_theme.roles.onErrorContainer)
+    readonly property color errorDim:         _toColor(_theme.roles.errorDim) // Spec 2025
 
     // =========================================================================
-    // 4. 擴充語意狀態色（Success / Warning，固定語意色相，不受 seedColor 影響）
+    // 4. Surface 表面系統、5 階色調容器、邊框與反轉色
     // =========================================================================
+    readonly property color surface:                 _toColor(_theme.roles.surface)
+    readonly property color surfaceDim:              _toColor(_theme.roles.surfaceDim)
+    readonly property color surfaceBright:           _toColor(_theme.roles.surfaceBright)
+    readonly property color surfaceContainerLowest:  _toColor(_theme.roles.surfaceContainerLowest)
+    readonly property color surfaceContainerLow:     _toColor(_theme.roles.surfaceContainerLow)
+    readonly property color surfaceContainer:        _toColor(_theme.roles.surfaceContainer)
+    readonly property color surfaceContainerHigh:    _toColor(_theme.roles.surfaceContainerHigh)
+    readonly property color surfaceContainerHighest: _toColor(_theme.roles.surfaceContainerHighest)
+    readonly property color surfaceTint:             _toColor(_theme.roles.surfaceTint)
 
-    // --- Success 成功調盤 (固定語意綠 Hue 145°) ---
-    readonly property color success:            isDark ? toneColor(145, 0.65, 80, false) : toneColor(145, 0.70, 40, false)
-    readonly property color onSuccess:          isDark ? toneColor(145, 0.65, 20, false) : toneColor(145, 0.70, 100, false)
-    readonly property color successContainer:   isDark ? toneColor(145, 0.55, 30, false) : toneColor(145, 0.60, 90, false)
-    readonly property color onSuccessContainer: isDark ? toneColor(145, 0.60, 90, false) : toneColor(145, 0.75, 10, false)
+    readonly property color onSurface:        _toColor(_theme.roles.onSurface)
+    readonly property color onSurfaceVariant: _toColor(_theme.roles.onSurfaceVariant)
 
-    // --- Warning 警告調盤 (固定語意琥珀黃 Hue 42°) ---
-    readonly property color warning:            isDark ? toneColor(42, 0.80, 80, false) : toneColor(32, 0.85, 40, false)
-    readonly property color onWarning:          isDark ? toneColor(42, 0.80, 20, false) : toneColor(32, 0.85, 100, false)
-    readonly property color warningContainer:   isDark ? toneColor(42, 0.70, 30, false) : toneColor(32, 0.80, 90, false)
-    readonly property color onWarningContainer: isDark ? toneColor(42, 0.75, 90, false) : toneColor(32, 0.85, 10, false)
+    readonly property color outline:        _toColor(_theme.roles.outline)
+    readonly property color outlineVariant: _toColor(_theme.roles.outlineVariant)
 
-    // --- Error 錯誤警示調盤 (固定語意紅 Hue 25°, 不隨主色偏移) ---
-    readonly property color error:            isDark ? toneColor(25, 0.75, 80, false) : toneColor(0, 0.75, 40, false)
-    readonly property color onError:          isDark ? toneColor(25, 0.75, 20, false) : toneColor(0, 0.75, 100, false)
-    readonly property color errorContainer:   isDark ? toneColor(25, 0.65, 30, false) : toneColor(0, 0.70, 90, false)
-    readonly property color onErrorContainer: isDark ? toneColor(25, 0.70, 90, false) : toneColor(0, 0.80, 10, false)
+    readonly property color inverseSurface:   _toColor(_theme.roles.inverseSurface)
+    readonly property color inverseOnSurface: _toColor(_theme.roles.inverseOnSurface)
+    readonly property color inversePrimary:   _toColor(_theme.roles.inversePrimary)
+
+    readonly property color scrim:  _toColor(_theme.roles.scrim)
+    readonly property color shadow: _toColor(_theme.roles.shadow)
+
+    // 舊版相容別名
+    readonly property color background:     _toColor(_theme.roles.background)
+    readonly property color onBackground:   _toColor(_theme.roles.onBackground)
+    readonly property color surfaceVariant: _toColor(_theme.roles.surfaceVariant)
 
     // =========================================================================
-    // 5. Disabled 停用狀態權杖（基於 onSurface 固定透明度 12% 與 38%）
+    // 5. 擴充語意狀態色（Success / Warning / Info，經 HCT 與 Harmonization 計算）
+    // =========================================================================
+    readonly property color success:            _toColor(_theme.roles.success)
+    readonly property color onSuccess:          _toColor(_theme.roles.onSuccess)
+    readonly property color successContainer:   _toColor(_theme.roles.successContainer)
+    readonly property color onSuccessContainer: _toColor(_theme.roles.onSuccessContainer)
+
+    readonly property color warning:            _toColor(_theme.roles.warning)
+    readonly property color onWarning:          _toColor(_theme.roles.onWarning)
+    readonly property color warningContainer:   _toColor(_theme.roles.warningContainer)
+    readonly property color onWarningContainer: _toColor(_theme.roles.onWarningContainer)
+
+    readonly property color info:            _toColor(_theme.roles.info)
+    readonly property color onInfo:          _toColor(_theme.roles.onInfo)
+    readonly property color infoContainer:   _toColor(_theme.roles.infoContainer)
+    readonly property color onInfoContainer: _toColor(_theme.roles.onInfoContainer)
+
+    // =========================================================================
+    // 6. Disabled 狀態權杖與 M3 State Layer 互動疊層工具
     // =========================================================================
     readonly property color disabledContainer: Qt.rgba(onSurface.r, onSurface.g, onSurface.b, 0.12)
     readonly property color disabledContent:   Qt.rgba(onSurface.r, onSurface.g, onSurface.b, 0.38)
-    readonly property color disabledOutline:   Qt.rgba(onSurface.r, onSurface.g, onSurface.b, 0.12)    
+    readonly property color disabledOutline:   Qt.rgba(onSurface.r, onSurface.g, onSurface.b, 0.12)
 
-    // --- Neutral 表面與 5 階色調高度容器 (色相 = H, 極低彩度 0.06) ---
-    readonly property color surface:                 isDark ? toneColor(_hue, 0.06, 6)  : toneColor(_hue, 0.06, 98)
-    readonly property color surfaceContainerLowest:  isDark ? toneColor(_hue, 0.06, 4)  : toneColor(_hue, 0.06, 100)
-    readonly property color surfaceContainerLow:     isDark ? toneColor(_hue, 0.06, 10) : toneColor(_hue, 0.06, 96)
-    readonly property color surfaceContainer:        isDark ? toneColor(_hue, 0.07, 12) : toneColor(_hue, 0.07, 94)
-    readonly property color surfaceContainerHigh:    isDark ? toneColor(_hue, 0.07, 17) : toneColor(_hue, 0.07, 92)
-    readonly property color surfaceContainerHighest: isDark ? toneColor(_hue, 0.08, 22) : toneColor(_hue, 0.08, 90)
+    // M3 標準互動狀態層透明度（Hover 8% / Focus 10% / Pressed 10% / Dragged 16%）
+    readonly property real stateHoverOpacity:   0.08
+    readonly property real stateFocusOpacity:   0.10
+    readonly property real statePressedOpacity: 0.10
+    readonly property real stateDraggedOpacity: 0.16
 
-    readonly property color onSurface:        isDark ? toneColor(_hue, 0.05, 90) : toneColor(_hue, 0.05, 10)
-    readonly property color onSurfaceVariant: isDark ? toneColor(_hue, 0.12, 80) : toneColor(_hue, 0.12, 30)
+    function withAlpha(c, alpha) {
+        return Qt.rgba(c.r, c.g, c.b, Math.max(0.0, Math.min(1.0, alpha)))
+    }
 
-    // --- Neutral Variant 邊框與分隔線 (色相 = H, 微彩度 0.14) ---
-    readonly property color outline:        isDark ? toneColor(_hue, 0.14, 60) : toneColor(_hue, 0.14, 50)
-    readonly property color outlineVariant: isDark ? toneColor(_hue, 0.14, 30) : toneColor(_hue, 0.14, 80)
+    // 傳入該元件的前景內容色（例如 onPrimary 或 onSurface）與狀態名稱，回傳疊層色
+    function stateLayer(contentColor, state) {
+        let opacity = 0.0
+        if (state === "hover")        opacity = stateHoverOpacity
+        else if (state === "focus")   opacity = stateFocusOpacity
+        else if (state === "pressed") opacity = statePressedOpacity
+        else if (state === "dragged") opacity = stateDraggedOpacity
+        return Qt.rgba(contentColor.r, contentColor.g, contentColor.b, opacity)
+    }
 
-    // --- Inverse 反轉色與 Scrim 遮罩 ---
-    readonly property color inverseSurface:   isDark ? toneColor(_hue, 0.06, 90) : toneColor(_hue, 0.06, 20)
-    readonly property color inverseOnSurface: isDark ? toneColor(_hue, 0.05, 20) : toneColor(_hue, 0.05, 95)
-    readonly property color inversePrimary:   isDark ? toneColor(_hue, 0.75, 40) : toneColor(_hue, 0.75, 80)
-    readonly property color scrim:            "#000000"
+    // 直接將 State Layer 與底色混合為不透明實色（適合用於不支持半透明疊層或需減少 Overdraw 的元件）
+    function blendState(containerColor, contentColor, state) {
+        const layer = stateLayer(contentColor, state)
+        const a = layer.a
+        return Qt.rgba(
+            layer.r * a + containerColor.r * (1.0 - a),
+            layer.g * a + containerColor.g * (1.0 - a),
+            layer.b * a + containerColor.b * (1.0 - a),
+            containerColor.a
+        )
+    }
+
+    // =========================================================================
+    // 7. 進階工具：從現有官方 TonalPalette 提取任意 HCT Tone (0 ~ 100)
+    // =========================================================================
+    // paletteName: "primary" | "secondary" | "tertiary" | "neutral" |
+    //              "neutralVariant" | "error" | "success" | "warning" | "info"
+    function paletteTone(paletteName, tone) {
+        const pal = _theme.palettes[paletteName]
+        if (!pal) return Qt.rgba(0, 0, 0, 1)
+        const clamped = Math.max(0, Math.min(100, Math.round(tone)))
+        return _toColor(pal.tone(clamped))
+    }
 }
