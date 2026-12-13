@@ -1,0 +1,875 @@
+import QtQuick
+import QtQuick.Layouts
+import QtQuick.Controls as Controls
+
+Rectangle {
+    id: root
+
+    // =========================================================================
+    // 1. 預覽頁內部狀態與輔助函式
+    // =========================================================================
+    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card"
+    property string lastButtonEvent: "點擊任一按鈕或以 Tab / Space 鍵盤操作測試互動"
+    property int cardClickCount: 0
+    property int innerBtnClickCount: 0
+    property int tickTenths: 0
+
+    readonly property var seedPresets: [
+        { name: "莫蘭迪綠", hex: "#949C81" },
+        { name: "莫蘭迪藍", hex: "#6B8399" },
+        { name: "M3 預設紫", hex: "#6750A4" },
+        { name: "陶土橘",   hex: "#B55D3D" },
+        { name: "深海青",   hex: "#006A6A" },
+        { name: "純灰測試", hex: "#808080" }
+    ]
+
+    readonly property var variantList: [
+        "tonalSpot", "expressive", "vibrant", "neutral", "fidelity", "monochrome"
+    ]
+
+    readonly property var typographyRows: [
+        { role: "displayLarge",   spec: "57 / 64", sample: "Aa 01 展示大字" },
+        { role: "displayMedium",  spec: "45 / 52", sample: "Aa 02 展示中字" },
+        { role: "displaySmall",   spec: "36 / 44", sample: "Aa 03 展示小字" },
+        { role: "headlineLarge",  spec: "32 / 40", sample: "Headline Large 大標題" },
+        { role: "headlineMedium", spec: "28 / 36", sample: "Headline Medium 次標題" },
+        { role: "headlineSmall",  spec: "24 / 32", sample: "Headline Small 區段標題" },
+        { role: "titleLarge",     spec: "22 / 28", sample: "Title Large 頁首與卡片大標" },
+        { role: "titleMedium",    spec: "16 / 24", sample: "Title Medium 列表主項目與區塊標題" },
+        { role: "titleSmall",     spec: "14 / 20", sample: "Title Small 頁籤與次級標題" },
+        { role: "bodyLarge",      spec: "16 / 24", sample: "Body Large 主要閱讀段落，確認中英文混排行高與間距。" },
+        { role: "bodyMedium",     spec: "14 / 20", sample: "Body Medium 標準介面內文，常用於卡片說明與設定敘述。" },
+        { role: "bodySmall",      spec: "12 / 16", sample: "Body Small 輔助備註、副標題與次要提示資訊。" },
+        { role: "labelLarge",     spec: "14 / 20", sample: "Label Large 按鈕與主要操作標籤" },
+        { role: "labelMedium",    spec: "12 / 16", sample: "Label Medium 導覽項目與徽章" },
+        { role: "labelSmall",     spec: "11 / 16", sample: "Label Small 時間戳記與微標籤" }
+    ]
+
+    function colorToHex(c) {
+        function hex2(v) {
+            let n = Math.max(0, Math.min(255, Math.round(v * 255)))
+            let s = n.toString(16).toUpperCase()
+            return s.length < 2 ? ("0" + s) : s
+        }
+        return "#" + hex2(c.r) + hex2(c.g) + hex2(c.b)
+    }
+
+    function formatClock(tenths) {
+        let totalSec = Math.floor(tenths / 10)
+        let mins = Math.floor(totalSec / 60) % 60
+        let secs = totalSec % 60
+        let t = tenths % 10
+        let mm = mins < 10 ? ("0" + mins) : ("" + mins)
+        let ss = secs < 10 ? ("0" + secs) : ("" + secs)
+        return mm + ":" + ss + "." + t
+    }
+
+    color: M3Color.surface
+
+    Behavior on color {
+        ColorAnimation {
+            duration: M3Motion.fastEffectsDuration
+            easing.type: Easing.BezierSpline
+            easing.bezierCurve: M3Motion.fastEffectsCurve
+        }
+    }
+
+    Timer {
+        interval: 100
+        running: root.visible && (root.activeSection === "all" || root.activeSection === "type")
+        repeat: true
+        onTriggered: root.tickTenths = (root.tickTenths + 1) % 36000
+    }
+
+    // =========================================================================
+    // 2. 頁面專用內嵌元件（色票方塊、區塊標題）
+    // =========================================================================
+    component ColorSwatch: Rectangle {
+        property string title: ""
+        property color bgColor: M3Color.surface
+        property color fgColor: M3Color.onSurface
+        property bool bordered: false
+
+        implicitWidth: M3Spacing.scaled(164)
+        implicitHeight: M3Spacing.scaled(68)
+        radius: M3Shape.medium
+        color: bgColor
+        border.width: bordered ? 1 : 0
+        border.color: M3Color.outlineVariant
+
+        Column {
+            anchors.fill: parent
+            anchors.margins: M3Spacing.sm
+            spacing: M3Spacing.xxs
+
+            M3Text {
+                width: parent.width
+                text: title
+                role: "labelMedium"
+                emphasized: true
+                textColor: fgColor
+                elide: Text.ElideRight
+            }
+
+            M3Text {
+                width: parent.width
+                text: root.colorToHex(bgColor)
+                role: "labelSmall"
+                textColor: M3Color.withAlpha(fgColor, 0.85)
+            }
+        }
+    }
+
+    component SectionHeader: RowLayout {
+        property string title: ""
+        property string subtitle: ""
+
+        Layout.fillWidth: true
+        spacing: M3Spacing.sm
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: M3Spacing.xxs
+
+            M3Text {
+                Layout.fillWidth: true
+                text: title
+                role: "headlineSmall"
+                emphasized: true
+                wrapMode: Text.WordWrap
+            }
+            M3Text {
+                Layout.fillWidth: true
+                visible: subtitle.length > 0
+                text: subtitle
+                role: "bodySmall"
+                textColor: M3Color.onSurfaceVariant
+                wrapMode: Text.WordWrap
+            }
+        }
+    }
+
+    // =========================================================================
+    // 3. 主版面（頂部即時控制列 + 可捲動展示內容）
+    // =========================================================================
+    ColumnLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        // --- 頂部固定控制列 ---
+        Rectangle {
+            Layout.fillWidth: true
+            implicitHeight: controlCol.implicitHeight + M3Spacing.md * 2
+            color: M3Color.surfaceContainer
+
+            ColumnLayout {
+                id: controlCol
+                anchors.fill: parent
+                anchors.margins: M3Spacing.md
+                spacing: M3Spacing.sm
+
+                // 第一排：標題、斷點資訊、深淺模式與分類篩選
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.sm
+
+                    M3Icon {
+                        iconName: "palette"
+                        size: M3Spacing.iconMedium
+                        color: M3Color.primary
+                        filled: true
+                    }
+
+                    M3Text {
+                        text: "M3 Expressive 系統預覽"
+                        role: "titleLarge"
+                        emphasized: true
+                    }
+
+                    M3Text {
+                        text: M3Spacing.windowSizeClass + " (" + Math.round(root.width) + "×" + Math.round(root.height)
+                              + " | scale " + M3Spacing.uiScale.toFixed(2) + ")"
+                        role: "labelMedium"
+                        textColor: M3Color.onSurfaceVariant
+                    }
+
+                    Item { Layout.fillWidth: true }
+
+                    M3Button {
+                        variant: "tonal"
+                        size: "xs"
+                        iconName: M3Color.isDark ? "light_mode" : "dark_mode"
+                        text: M3Color.isDark ? "淺色模式" : "深色模式"
+                        onClicked: M3Color.isDark = !M3Color.isDark
+                    }
+
+                    M3Button {
+                        variant: "outlined"
+                        size: "xs"
+                        text: "Spec " + M3Color.specVersion
+                        onClicked: M3Color.specVersion = (M3Color.specVersion === "2025" ? "2021" : "2025")
+                    }
+
+                    M3Button {
+                        variant: "outlined"
+                        size: "xs"
+                        text: M3Color.platform === "phone" ? "Phone" : "Watch"
+                        onClicked: M3Color.platform = (M3Color.platform === "phone" ? "watch" : "phone")
+                    }
+
+                    M3Button {
+                        variant: "outlined"
+                        size: "xs"
+                        text: "對比 " + M3Color.contrastLevel.toFixed(1)
+                        onClicked: {
+                            if (M3Color.contrastLevel < 0.25) M3Color.contrastLevel = 0.5
+                            else if (M3Color.contrastLevel < 0.75) M3Color.contrastLevel = 1.0
+                            else M3Color.contrastLevel = 0.0
+                        }
+                    }
+
+                    M3Button {
+                        variant: "outlined"
+                        size: "xs"
+                        text: "Scale " + M3Spacing.uiScale.toFixed(2)
+                        onClicked: {
+                            if (M3Spacing.uiScale < 0.95) M3Spacing.uiScale = 1.0
+                            else if (M3Spacing.uiScale < 1.1) M3Spacing.uiScale = 1.15
+                            else M3Spacing.uiScale = 0.85
+                        }
+                    }
+                }
+
+                // 第二排：SeedColor 預設色豆 + 自訂 Hex + Variant 切換
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.sm
+
+                    Repeater {
+                        model: root.seedPresets
+                        delegate: Rectangle {
+                            required property var modelData
+                            readonly property bool selected: root.colorToHex(M3Color.seedColor) === modelData.hex
+
+                            width: M3Spacing.scaled(28)
+                            height: M3Spacing.scaled(28)
+                            radius: M3Shape.fullFor(height)
+                            color: modelData.hex
+                            border.width: selected ? 3 : 1
+                            border.color: selected ? M3Color.onSurface : M3Color.outlineVariant
+
+                            MouseArea {
+                                anchors.fill: parent
+                                cursorShape: Qt.PointingHandCursor
+                                onClicked: {
+                                    M3Color.seedColor = modelData.hex
+                                    hexInput.text = modelData.hex
+                                }
+                            }
+                        }
+                    }
+
+                    // 自訂 Hex 輸入框（輸入 6 碼色碼按 Enter 生效）
+                    Rectangle {
+                        width: M3Spacing.scaled(98)
+                        height: M3Spacing.scaled(28)
+                        radius: M3Shape.small
+                        color: M3Color.surfaceContainerLowest
+                        border.width: hexInput.activeFocus ? 2 : 1
+                        border.color: hexInput.activeFocus ? M3Color.primary : M3Color.outline
+
+                        TextInput {
+                            id: hexInput
+                            anchors.fill: parent
+                            anchors.leftMargin: M3Spacing.sm
+                            anchors.rightMargin: M3Spacing.sm
+                            verticalAlignment: TextInput.AlignVCenter
+                            text: root.colorToHex(M3Color.seedColor)
+                            color: M3Color.onSurface
+                            selectionColor: M3Color.primaryContainer
+                            selectedTextColor: M3Color.onPrimaryContainer
+                            font: M3Typography.labelMedium
+                            maximumLength: 7
+                            onAccepted: {
+                                if (/^#[0-9a-fA-F]{6}$/.test(text)) {
+                                    M3Color.seedColor = text
+                                }
+                            }
+                        }
+                    }
+
+                    // Variant 變體切換按鈕群
+                    Repeater {
+                        model: root.variantList
+                        delegate: M3Button {
+                            required property string modelData
+                            variant: M3Color.variant === modelData ? "filled" : "outlined"
+                            size: "xs"
+                            enforceTouchTarget: false
+                            text: modelData
+                            onClicked: M3Color.variant = modelData
+                        }
+                    }
+                }
+
+                // 第三排：區塊快速篩選
+                Flow {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.xs
+
+                    Repeater {
+                        model: [
+                            { id: "all",    label: "全部展示", icon: "grid_view" },
+                            { id: "color",  label: "M3Color 色票", icon: "palette" },
+                            { id: "type",   label: "30 組字階", icon: "text_fields" },
+                            { id: "button", label: "M3Button", icon: "smart_button" },
+                            { id: "card",   label: "M3Card 實戰", icon: "dashboard" }
+                        ]
+                        delegate: M3Button {
+                            required property var modelData
+                            variant: root.activeSection === modelData.id ? "tonal" : "text"
+                            size: "xs"
+                            enforceTouchTarget: false
+                            iconName: modelData.icon
+                            iconFilled: root.activeSection === modelData.id
+                            text: modelData.label
+                            onClicked: root.activeSection = modelData.id
+                        }
+                    }
+                }
+            }
+
+            Rectangle {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.bottom: parent.bottom
+                height: M3Spacing.dividerThickness
+                color: M3Color.outlineVariant
+            }
+        }
+
+        // --- 可捲動展示主體 ---
+        Flickable {
+            id: scroller
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+            clip: true
+            contentWidth: width
+            contentHeight: contentColumn.implicitHeight + M3Spacing.screenMargin * 2
+            boundsBehavior: Flickable.StopAtBounds
+
+            Controls.ScrollBar.vertical: Controls.ScrollBar {
+                policy: Controls.ScrollBar.AsNeeded
+            }
+
+            ColumnLayout {
+                id: contentColumn
+                x: M3Spacing.screenMargin
+                y: M3Spacing.screenMargin
+                width: scroller.width - M3Spacing.screenMargin * 2
+                spacing: M3Spacing.xxl
+
+                // =============================================================
+                // SECTION 1: M3Color 完整色票矩陣
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "color"
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        SectionHeader {
+                            title: "1. M3Color 色票系統"
+                            subtitle: "驗證 CAM16 / HCT、5 階表面色差、Fixed 角色、Spec 2025 Dim 與語意調和"
+                        }
+                        M3Button {
+                            variant: "tonal"
+                            size: "xs"
+                            checkable: true
+                            checked: M3Color.harmonizeStatusColors
+                            iconName: "auto_fix_high"
+                            text: M3Color.harmonizeStatusColors ? "語意調和：開" : "語意調和：關"
+                            onClicked: M3Color.harmonizeStatusColors = !M3Color.harmonizeStatusColors
+                        }
+                    }
+
+                    // 1-A. Primary / Secondary / Tertiary / Error 核心色盤
+                    M3Text { text: "Core Roles（Primary / Secondary / Tertiary / Error + Spec 2025 Dim）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: M3Spacing.sm
+
+                        ColorSwatch { title: "primary";            bgColor: M3Color.primary;            fgColor: M3Color.onPrimary }
+                        ColorSwatch { title: "primaryContainer";   bgColor: M3Color.primaryContainer;   fgColor: M3Color.onPrimaryContainer }
+                        ColorSwatch { title: "primaryDim";         bgColor: M3Color.primaryDim;         fgColor: M3Color.onPrimary }
+                        ColorSwatch { title: "primaryFixed";       bgColor: M3Color.primaryFixed;       fgColor: M3Color.onPrimaryFixed }
+                        ColorSwatch { title: "primaryFixedDim";    bgColor: M3Color.primaryFixedDim;    fgColor: M3Color.onPrimaryFixedVariant }
+
+                        ColorSwatch { title: "secondary";          bgColor: M3Color.secondary;          fgColor: M3Color.onSecondary }
+                        ColorSwatch { title: "secondaryContainer"; bgColor: M3Color.secondaryContainer; fgColor: M3Color.onSecondaryContainer }
+                        ColorSwatch { title: "secondaryDim";       bgColor: M3Color.secondaryDim;       fgColor: M3Color.onSecondary }
+                        ColorSwatch { title: "secondaryFixed";     bgColor: M3Color.secondaryFixed;     fgColor: M3Color.onSecondaryFixed }
+                        ColorSwatch { title: "secondaryFixedDim";  bgColor: M3Color.secondaryFixedDim;  fgColor: M3Color.onSecondaryFixedVariant }
+
+                        ColorSwatch { title: "tertiary";           bgColor: M3Color.tertiary;           fgColor: M3Color.onTertiary }
+                        ColorSwatch { title: "tertiaryContainer";  bgColor: M3Color.tertiaryContainer;  fgColor: M3Color.onTertiaryContainer }
+                        ColorSwatch { title: "tertiaryDim";        bgColor: M3Color.tertiaryDim;        fgColor: M3Color.onTertiary }
+                        ColorSwatch { title: "tertiaryFixed";      bgColor: M3Color.tertiaryFixed;      fgColor: M3Color.onTertiaryFixed }
+                        ColorSwatch { title: "tertiaryFixedDim";   bgColor: M3Color.tertiaryFixedDim;   fgColor: M3Color.onTertiaryFixedVariant }
+
+                        ColorSwatch { title: "error";              bgColor: M3Color.error;              fgColor: M3Color.onError }
+                        ColorSwatch { title: "errorContainer";     bgColor: M3Color.errorContainer;     fgColor: M3Color.onErrorContainer }
+                        ColorSwatch { title: "errorDim";           bgColor: M3Color.errorDim;           fgColor: M3Color.onError }
+                    }
+
+                    // 1-B. Surface 5 階容器階層（並列呈現色階過渡）
+                    M3Text { text: "Surface & 5-Level Surface Containers（層次對比檢核）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: M3Spacing.sm
+
+                        ColorSwatch { title: "surfaceDim";              bgColor: M3Color.surfaceDim;              fgColor: M3Color.onSurface; bordered: true }
+                        ColorSwatch { title: "surface";                 bgColor: M3Color.surface;                 fgColor: M3Color.onSurface; bordered: true }
+                        ColorSwatch { title: "surfaceBright";           bgColor: M3Color.surfaceBright;           fgColor: M3Color.onSurface; bordered: true }
+                        ColorSwatch { title: "containerLowest";         bgColor: M3Color.surfaceContainerLowest;  fgColor: M3Color.onSurface; bordered: true }
+                        ColorSwatch { title: "containerLow";            bgColor: M3Color.surfaceContainerLow;     fgColor: M3Color.onSurface; bordered: true }
+                        ColorSwatch { title: "container";               bgColor: M3Color.surfaceContainer;        fgColor: M3Color.onSurface; bordered: true }
+                        ColorSwatch { title: "containerHigh";           bgColor: M3Color.surfaceContainerHigh;    fgColor: M3Color.onSurface; bordered: true }
+                        ColorSwatch { title: "containerHighest";        bgColor: M3Color.surfaceContainerHighest; fgColor: M3Color.onSurface; bordered: true }
+                    }
+
+                    // 1-C. 擴充語意狀態色 + Outline / Inverse / Disabled
+                    M3Text { text: "Status Colors（Success / Warning / Info）& System Tokens"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: M3Spacing.sm
+
+                        ColorSwatch { title: "success";          bgColor: M3Color.success;          fgColor: M3Color.onSuccess }
+                        ColorSwatch { title: "successContainer"; bgColor: M3Color.successContainer; fgColor: M3Color.onSuccessContainer }
+                        ColorSwatch { title: "warning";          bgColor: M3Color.warning;          fgColor: M3Color.onWarning }
+                        ColorSwatch { title: "warningContainer"; bgColor: M3Color.warningContainer; fgColor: M3Color.onWarningContainer }
+                        ColorSwatch { title: "info";             bgColor: M3Color.info;             fgColor: M3Color.onInfo }
+                        ColorSwatch { title: "infoContainer";    bgColor: M3Color.infoContainer;    fgColor: M3Color.onInfoContainer }
+
+                        ColorSwatch { title: "outline";          bgColor: M3Color.outline;          fgColor: M3Color.surface }
+                        ColorSwatch { title: "outlineVariant";   bgColor: M3Color.outlineVariant;   fgColor: M3Color.onSurface }
+                        ColorSwatch { title: "inverseSurface";   bgColor: M3Color.inverseSurface;   fgColor: M3Color.inverseOnSurface }
+                        ColorSwatch { title: "inversePrimary";   bgColor: M3Color.inversePrimary;   fgColor: M3Color.onPrimaryContainer }
+                        ColorSwatch { title: "disabledContainer"; bgColor: M3Color.disabledContainer; fgColor: M3Color.disabledContent; bordered: true }
+                    }
+                }
+
+                // =============================================================
+                // SECTION 2: 30 組字階（15 Baseline + 15 Emphasized）與 Tabular
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "type"
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        SectionHeader {
+                            title: "2. M3Typography 與 M3Text（30 組字階）"
+                            subtitle: "左側 Baseline、右側 M3 Expressive Emphasized，內建 FixedHeight 行高防呆"
+                        }
+                        M3Button {
+                            variant: "outlined"
+                            size: "xs"
+                            checkable: true
+                            checked: M3Typography.cjkLineHeightBoost
+                            text: M3Typography.cjkLineHeightBoost ? "中文行高 +2px：開" : "中文行高 +2px：關"
+                            onClicked: M3Typography.cjkLineHeightBoost = !M3Typography.cjkLineHeightBoost
+                        }
+                    }
+
+                    // 等寬數字即時對照（需 Qt 6.7+ 才會呈現等寬效果）
+                    M3Card {
+                        variant: "filled"
+                        Layout.fillWidth: true
+                        contentItem: RowLayout {
+                            spacing: M3Spacing.xl
+
+                            ColumnLayout {
+                                spacing: M3Spacing.xxs
+                                M3Text { text: "標準比例數字 (tabular: false)"; role: "labelMedium"; textColor: M3Color.onSurfaceVariant }
+                                M3Text {
+                                    text: root.formatClock(root.tickTenths)
+                                    role: "displaySmall"
+                                    tabular: false
+                                    textColor: M3Color.onSurface
+                                }
+                            }
+
+                            ColumnLayout {
+                                spacing: M3Spacing.xxs
+                                M3Text { text: "等寬數字 (tabular: true, Qt 6.7+)"; role: "labelMedium"; textColor: M3Color.primary }
+                                M3Text {
+                                    text: root.formatClock(root.tickTenths)
+                                    role: "displaySmall"
+                                    tabular: true
+                                    textColor: M3Color.primary
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+
+                    // 15 角色 x 2 字重 = 完整 30 組對照清單
+                    M3Card {
+                        variant: "outlined"
+                        Layout.fillWidth: true
+                        contentItem: ColumnLayout {
+                            spacing: M3Spacing.sm
+
+                            Repeater {
+                                model: root.typographyRows
+                                delegate: ColumnLayout {
+                                    required property var modelData
+                                    required property int index
+                                    Layout.fillWidth: true
+                                    spacing: M3Spacing.xs
+
+                                    Rectangle {
+                                        visible: index > 0
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: M3Spacing.dividerThickness
+                                        color: M3Color.outlineVariant
+                                    }
+
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: M3Spacing.isCompact ? 1 : 2
+                                        columnSpacing: M3Spacing.lg
+                                        rowSpacing: M3Spacing.xs
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 0
+                                            spacing: M3Spacing.xxs
+                                            M3Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.role + "  (" + modelData.spec + " dp)"
+                                                role: "labelSmall"
+                                                textColor: M3Color.onSurfaceVariant
+                                            }
+                                            M3Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.sample
+                                                role: modelData.role
+                                                emphasized: false
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            Layout.preferredWidth: 0
+                                            spacing: M3Spacing.xxs
+                                            M3Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.role + "Emphasized"
+                                                role: "labelSmall"
+                                                textColor: M3Color.primary
+                                            }
+                                            M3Text {
+                                                Layout.fillWidth: true
+                                                text: modelData.sample
+                                                role: modelData.role
+                                                emphasized: true
+                                                wrapMode: Text.WordWrap
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // =============================================================
+                // SECTION 3: M3Button 全變體、尺寸、Toggle 與動效測試
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "button"
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        SectionHeader {
+                            title: "3. M3Button 元件測試"
+                            subtitle: root.lastButtonEvent
+                        }
+                        M3Button {
+                            variant: "outlined"
+                            size: "xs"
+                            text: "動效：" + M3Motion.scheme
+                            onClicked: M3Motion.scheme = (M3Motion.scheme === "expressive" ? "standard" : "expressive")
+                        }
+                        M3Button {
+                            variant: "outlined"
+                            size: "xs"
+                            checkable: true
+                            checked: M3Motion.reducedMotion
+                            text: M3Motion.reducedMotion ? "減速模式：開" : "減速模式：關"
+                            onClicked: M3Motion.reducedMotion = !M3Motion.reducedMotion
+                        }
+                    }
+
+                    M3Card {
+                        variant: "outlined"
+                        Layout.fillWidth: true
+                        contentItem: ColumnLayout {
+                            spacing: M3Spacing.lg
+
+                            // 3-A. 5 種標準變體
+                            M3Text { text: "5 種標準變體（長按觀察 Expressive 圓角形變與水波紋）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.sm
+
+                                M3Button { variant: "filled";   text: "Filled";   iconName: "play_arrow"; onClicked: root.lastButtonEvent = "點擊 Filled 按鈕" }
+                                M3Button { variant: "tonal";    text: "Tonal";    iconName: "tune";       onClicked: root.lastButtonEvent = "點擊 Tonal 按鈕" }
+                                M3Button { variant: "elevated"; text: "Elevated"; iconName: "add";        onClicked: root.lastButtonEvent = "點擊 Elevated 按鈕" }
+                                M3Button { variant: "outlined"; text: "Outlined"; iconName: "share";      onClicked: root.lastButtonEvent = "點擊 Outlined 按鈕" }
+                                M3Button { variant: "text";     text: "Text";     trailingIconName: "chevron_right"; onClicked: root.lastButtonEvent = "點擊 Text 按鈕" }
+                            }
+
+                            // 3-B. Expressive Toggle 模式（選中時膠囊 <-> 圓角矩形形變 + 圖示實心化）
+                            M3Text { text: "Expressive Toggle 切換模式（checkable: true）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.sm
+
+                                M3Button { variant: "filled";   checkable: true; checked: true;  iconName: "favorite";  text: checked ? "已收藏" : "收藏"; onClicked: root.lastButtonEvent = "Filled Toggle: " + checked }
+                                M3Button { variant: "tonal";    checkable: true; checked: false; iconName: "bluetooth"; text: checked ? "已連線" : "藍牙"; onClicked: root.lastButtonEvent = "Tonal Toggle: " + checked }
+                                M3Button { variant: "elevated"; checkable: true; checked: false; iconName: "bookmark";  text: checked ? "已書籤" : "書籤"; onClicked: root.lastButtonEvent = "Elevated Toggle: " + checked }
+                                M3Button { variant: "outlined"; checkable: true; checked: false; iconName: "notifications"; text: checked ? "通知開" : "靜音"; onClicked: root.lastButtonEvent = "Outlined Toggle: " + checked }
+                            }
+
+                            // 3-C. 尺寸 (xs / sm / md)、外型 (round / square) 與 Disabled 狀態
+                            M3Text { text: "尺寸、圓角風格與 Disabled 狀態"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.sm
+
+                                M3Button { variant: "filled"; size: "xs"; text: "XS (32dp)" }
+                                M3Button { variant: "filled"; size: "sm"; text: "SM (40dp)" }
+                                M3Button { variant: "filled"; size: "md"; iconName: "play_circle"; text: "MD (56dp)" }
+                                M3Button { variant: "tonal";  size: "sm"; shapeStyle: "square"; iconName: "folder"; text: "Square 外型" }
+                                M3Button { variant: "filled";   enabled: false; iconName: "block"; text: "Disabled Filled" }
+                                M3Button { variant: "outlined"; enabled: false; text: "Disabled Outlined" }
+                            }
+                        }
+                    }
+                }
+
+                // =============================================================
+                // SECTION 4: M3Card 變體、點擊事件不衝突與複合卡片實戰
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "card"
+
+                    SectionHeader {
+                        title: "4. M3Card 變體與複合元件實戰"
+                        subtitle: "卡片本體點擊：" + root.cardClickCount + " 次 ｜ 內部按鈕點擊：" + root.innerBtnClickCount + " 次（驗證事件不互相搶奪）"
+                    }
+
+                    GridLayout {
+                        Layout.fillWidth: true
+                        columns: M3Spacing.isCompact ? 1 : 3
+                        columnSpacing: M3Spacing.md
+                        rowSpacing: M3Spacing.md
+
+                        // Filled Card
+                        M3Card {
+                            variant: "filled"
+                            interactive: true
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            onClicked: root.cardClickCount += 1
+
+                            contentItem: ColumnLayout {
+                                spacing: M3Spacing.sm
+                                RowLayout {
+                                    M3Icon { iconName: "speaker"; color: M3Color.primary; filled: true }
+                                    M3Text { text: "Filled Card"; role: "titleMedium"; emphasized: true }
+                                }
+                                M3Text {
+                                    Layout.fillWidth: true
+                                    text: "以 surfaceContainerHighest 呈現實色層次，零陰影效能開銷，點擊此區域觸發卡片水波紋。"
+                                    role: "bodyMedium"
+                                    textColor: M3Color.onSurfaceVariant
+                                    wrapMode: Text.WordWrap
+                                }
+                                Item { Layout.fillHeight: true }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Item { Layout.fillWidth: true }
+                                    M3Button {
+                                        variant: "tonal"
+                                        size: "xs"
+                                        text: "內部操作"
+                                        onClicked: root.innerBtnClickCount += 1
+                                    }
+                                }
+                            }
+                        }
+
+                        // Elevated Card
+                        M3Card {
+                            variant: "elevated"
+                            interactive: true
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            onClicked: root.cardClickCount += 1
+
+                            contentItem: ColumnLayout {
+                                spacing: M3Spacing.sm
+                                RowLayout {
+                                    M3Icon { iconName: "album"; color: M3Color.tertiary; filled: true }
+                                    M3Text { text: "Elevated Card"; role: "titleMedium"; emphasized: true }
+                                }
+                                M3Text {
+                                    Layout.fillWidth: true
+                                    text: "以 surfaceContainerLow 搭配背景層輕量陰影，適合突顯主要互動項目。"
+                                    role: "bodyMedium"
+                                    textColor: M3Color.onSurfaceVariant
+                                    wrapMode: Text.WordWrap
+                                }
+                                Item { Layout.fillHeight: true }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Item { Layout.fillWidth: true }
+                                    M3Button {
+                                        variant: "filled"
+                                        size: "xs"
+                                        iconName: "play_arrow"
+                                        text: "播放"
+                                        onClicked: root.innerBtnClickCount += 1
+                                    }
+                                }
+                            }
+                        }
+
+                        // Outlined Card
+                        M3Card {
+                            variant: "outlined"
+                            interactive: true
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            onClicked: root.cardClickCount += 1
+
+                            contentItem: ColumnLayout {
+                                spacing: M3Spacing.sm
+                                RowLayout {
+                                    M3Icon { iconName: "tune"; color: M3Color.secondary; filled: true }
+                                    M3Text { text: "Outlined Card"; role: "titleMedium"; emphasized: true }
+                                }
+                                M3Text {
+                                    Layout.fillWidth: true
+                                    text: "以 surface 底色配 1px outlineVariant 細框線，清爽克制，適合設定區塊或資料卡片。"
+                                    role: "bodyMedium"
+                                    textColor: M3Color.onSurfaceVariant
+                                    wrapMode: Text.WordWrap
+                                }
+                                Item { Layout.fillHeight: true }
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    Item { Layout.fillWidth: true }
+                                    M3Button {
+                                        variant: "outlined"
+                                        size: "xs"
+                                        text: "檢視細節"
+                                        onClicked: root.innerBtnClickCount += 1
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // 複合實戰卡片：同心圓（M3Shape.concentric）+ 狀態色膠囊 + 多重按鈕
+                    M3Card {
+                        variant: "elevated"
+                        cardRadius: M3Shape.cardLarge
+                        Layout.fillWidth: true
+
+                        contentItem: RowLayout {
+                            spacing: M3Spacing.lg
+
+                            // 內嵌同心圓視覺區塊（Outer 16 - Padding 16 範例改用內距 8 -> 內角 8）
+                            Rectangle {
+                                Layout.preferredWidth: M3Spacing.scaled(84)
+                                Layout.preferredHeight: M3Spacing.scaled(84)
+                                radius: M3Shape.concentric(M3Shape.cardLarge, M3Spacing.sm)
+                                color: M3Color.primaryContainer
+
+                                M3Icon {
+                                    anchors.centerIn: parent
+                                    iconName: "music_note"
+                                    size: M3Spacing.iconLarge
+                                    color: M3Color.onPrimaryContainer
+                                    filled: true
+                                }
+                            }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.xs
+
+                                RowLayout {
+                                    spacing: M3Spacing.sm
+                                    M3Text { text: "無損音訊輸出模組"; role: "titleMedium"; emphasized: true }
+
+                                    Rectangle {
+                                        implicitWidth: badgeText.implicitWidth + M3Spacing.sm * 2
+                                        implicitHeight: M3Spacing.scaled(22)
+                                        radius: M3Shape.fullFor(height)
+                                        color: M3Color.successContainer
+
+                                        M3Text {
+                                            id: badgeText
+                                            anchors.centerIn: parent
+                                            text: "已連線 · 96kHz"
+                                            role: "labelSmall"
+                                            emphasized: true
+                                            textColor: M3Color.onSuccessContainer
+                                        }
+                                    }
+                                }
+
+                                M3Text {
+                                    Layout.fillWidth: true
+                                    text: "整合 M3Card、M3Shape.concentric 同心圓角、Success 語意徽章、M3Icon 與多組 M3Button。"
+                                    role: "bodyMedium"
+                                    textColor: M3Color.onSurfaceVariant
+                                    wrapMode: Text.WordWrap
+                                }
+                            }
+
+                            RowLayout {
+                                spacing: M3Spacing.xs
+                                M3Button {
+                                    variant: "tonal"
+                                    checkable: true
+                                    iconName: "favorite"
+                                    text: checked ? "已收藏" : "收藏"
+                                }
+                                M3Button {
+                                    variant: "filled"
+                                    iconName: "equalizer"
+                                    text: "音場設定"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

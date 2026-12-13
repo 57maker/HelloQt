@@ -25,6 +25,7 @@ qt_add_executable(${PROJECT_NAME}
 
 set_source_files_properties(
     qml/AppTheme/M3Color.qml
+    qml/AppTheme/M3Motion.qml
     qml/AppTheme/M3Shape.qml
     qml/AppTheme/M3Spacing.qml
     qml/AppTheme/M3Typography.qml
@@ -37,18 +38,27 @@ qt_add_qml_module(${PROJECT_NAME}
     VERSION 1.0
     QML_FILES
         qml/Main.qml
+        qml/M3PreviewPage.qml
         qml/AppTheme/m3_engine.mjs
+        qml/AppTheme/M3Button.qml
+        qml/AppTheme/M3Card.qml
         qml/AppTheme/M3Color.qml
-        qml/AppTheme/M3Shape.qml
+        qml/AppTheme/M3Icon.qml
+        qml/AppTheme/M3Motion.qml
         qml/AppTheme/M3Spacing.qml
+        qml/AppTheme/M3Shape.qml
+        qml/AppTheme/M3StateLayer.qml
+        qml/AppTheme/M3Text.qml
         qml/AppTheme/M3Typography.qml
 )
 
 qt_add_resources(${PROJECT_NAME} "app_fonts"
     BIG_RESOURCES
-    PREFIX "/"
+    PREFIX "/fonts"
+    BASE "assets/fonts"
     FILES
         assets/fonts/NotoSansTC-VariableFont_wght.ttf
+        assets/fonts/MaterialSymbolsRounded.ttf
 )
 
 target_compile_definitions(${PROJECT_NAME}
