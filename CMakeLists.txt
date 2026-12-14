@@ -51,6 +51,7 @@ qt_add_qml_module(${PROJECT_NAME}
         qml/AppTheme/M3StateLayer.qml
         qml/AppTheme/M3Switch.qml
         qml/AppTheme/M3Text.qml
+        qml/AppTheme/M3TextField.qml
         qml/AppTheme/M3Typography.qml
 )
 

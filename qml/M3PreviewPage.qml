@@ -8,11 +8,12 @@ Rectangle {
     // =========================================================================
     // 1. 預覽頁內部狀態與輔助函式
     // =========================================================================
-    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card" | "switch" | "slider"
+    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card" | "switch" | "slider" | "textfield"
     property string lastButtonEvent: "點擊任一按鈕或以 Tab / Space 鍵盤操作測試互動"
     property int cardClickCount: 0
     property int innerBtnClickCount: 0
     property int tickTenths: 0
+    property bool tfPasswordVisible: false
 
     readonly property var seedPresets: [
         { name: "莫蘭迪綠", hex: "#949C81" },
@@ -324,8 +325,9 @@ Rectangle {
                             { id: "type",   label: "30 組字階", icon: "text_fields" },
                             { id: "button", label: "M3Button", icon: "smart_button" },
                             { id: "card",   label: "M3Card 實戰", icon: "dashboard" },
-                            { id: "switch", label: "M3Switch", icon: "toggle_on" },
-                            { id: "slider", label: "M3Slider", icon: "tune" }
+                            { id: "switch",    label: "M3Switch", icon: "toggle_on" },
+                            { id: "slider",    label: "M3Slider", icon: "tune" },
+                            { id: "textfield", label: "M3TextField", icon: "edit_note" }
                         ]
                         delegate: M3Button {
                             required property var modelData
@@ -1193,6 +1195,181 @@ Rectangle {
                                         stepSize: 20
                                         value: 60
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // =============================================================
+                // SECTION 7: M3TextField 文字輸入框（Filled / Outlined、缺口標籤與驗證）
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "textfield"
+
+                    SectionHeader {
+                        title: "7. M3TextField 文字輸入框"
+                        subtitle: "驗證 Filled / Outlined 雙變體、真透明缺口浮動標籤、前後綴、清除鈕、密碼切換、字數統計與錯誤態"
+                    }
+
+                    M3Card {
+                        variant: "outlined"
+                        Layout.fillWidth: true
+                        contentItem: ColumnLayout {
+                            spacing: M3Spacing.lg
+
+                            // 7-A. Filled vs Outlined 基礎變體（浮動標籤、清除鈕與字數統計）
+                            M3Text { text: "Filled / Outlined 變體（含前置圖示、一鍵清除與字數統計）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: M3Spacing.isCompact ? 1 : 2
+                                columnSpacing: M3Spacing.lg
+                                rowSpacing: M3Spacing.md
+
+                                M3TextField {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    variant: "filled"
+                                    label: "裝置名稱 (Filled)"
+                                    placeholderText: "例如：客廳主機"
+                                    text: "Hi-Fi DAC Pro"
+                                    leadingIconName: "speaker"
+                                    clearable: true
+                                    maximumLength: 24
+                                    showCounter: true
+                                    supportingText: "聚焦或懸停時可點擊右側清除鈕"
+                                }
+
+                                M3TextField {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    variant: "outlined"
+                                    label: "Wi-Fi SSID (Outlined)"
+                                    placeholderText: "輸入無線網路名稱"
+                                    text: "Studio_5GHz"
+                                    leadingIconName: "wifi"
+                                    clearable: true
+                                    maximumLength: 32
+                                    showCounter: true
+                                    supportingText: "Outlined 真透明缺口浮動標籤"
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: M3Spacing.dividerThickness
+                                color: M3Color.outlineVariant
+                            }
+
+                            // 7-B. Prefix / Suffix 與密碼切換＋即時驗證
+                            M3Text { text: "Prefix / Suffix 前後綴與密碼切換（含即時長度驗證）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: M3Spacing.isCompact ? 1 : 2
+                                columnSpacing: M3Spacing.lg
+                                rowSpacing: M3Spacing.md
+
+                                M3TextField {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    variant: "filled"
+                                    label: "音訊取樣率"
+                                    placeholderText: "44.1 / 96 / 192"
+                                    prefixText: "PCM"
+                                    suffixText: "kHz"
+                                    text: "96"
+                                    clearable: true
+                                    supportingText: "支援 Prefix / Suffix 語意前後綴"
+                                    reserveSupportingSpace: true
+                                }
+
+                                M3TextField {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    variant: "outlined"
+                                    label: "存取密碼"
+                                    placeholderText: "請輸入至少 6 碼密碼"
+                                    text: "12345"
+                                    leadingIconName: "lock"
+                                    echoMode: root.tfPasswordVisible ? TextInput.Normal : TextInput.Password
+                                    trailingIconName: root.tfPasswordVisible ? "visibility_off" : "visibility"
+                                    trailingIconClickable: true
+                                    onTrailingIconClicked: root.tfPasswordVisible = !root.tfPasswordVisible
+                                    error: text.length > 0 && text.length < 6
+                                    errorText: error ? "密碼長度至少需 6 碼（目前 " + text.length + " 碼）" : ""
+                                    supportingText: "點擊右側眼睛圖示切換明文／遮罩"
+                                    reserveSupportingSpace: true
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: M3Spacing.dividerThickness
+                                color: M3Color.outlineVariant
+                            }
+
+                            // 7-C. 錯誤狀態、唯讀與 Disabled 停用狀態
+                            M3Text { text: "錯誤狀態、唯讀模式與 Disabled 停用狀態"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: M3Spacing.isCompact ? 1 : 2
+                                columnSpacing: M3Spacing.lg
+                                rowSpacing: M3Spacing.md
+
+                                M3TextField {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    variant: "filled"
+                                    label: "伺服器 IP（自動錯誤圖示）"
+                                    text: "192.168.999.1"
+                                    leadingIconName: "dns"
+                                    error: true
+                                    errorText: "格式不符，請輸入有效 IPv4 位址"
+                                }
+
+                                M3TextField {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    variant: "outlined"
+                                    label: "硬體序號（唯讀）"
+                                    text: "SN-2026-A8F3-0912"
+                                    leadingIconName: "memory"
+                                    readOnly: true
+                                    supportingText: "readOnly: true，可選取但不可編輯"
+                                }
+
+                                M3TextField {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    variant: "filled"
+                                    enabled: false
+                                    label: "Filled Disabled"
+                                    text: "停用狀態內容"
+                                    leadingIconName: "block"
+                                    supportingText: "enabled: false"
+                                }
+
+                                M3TextField {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    Layout.alignment: Qt.AlignTop
+                                    variant: "outlined"
+                                    enabled: false
+                                    label: "Outlined Disabled"
+                                    text: "停用狀態內容"
+                                    supportingText: "enabled: false"
                                 }
                             }
                         }
