@@ -8,9 +8,11 @@ Rectangle {
     // =========================================================================
     // 1. 預覽頁內部狀態與輔助函式
     // =========================================================================
-    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card" | "switch" | "slider" | "textfield" | "dialog"
+    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card" | "switch" | "slider" | "textfield" | "dialog" | "navrail" | "snackbar"
     property string lastButtonEvent: "點擊任一按鈕或以 Tab / Space 鍵盤操作測試互動"
     property string lastDialogEvent: "點擊下方按鈕開啟不同類型的 M3Dialog（支援 Esc 或點擊遮罩關閉）"
+    property string lastNavRailEvent: "點擊導覽項目、展開按鈕或頂部 FAB 測試互動"
+    property string lastSnackbarEvent: "點擊按鈕觸發提示列與 FIFO 佇列（滑鼠懸停可暫停倒數）"
     property int cardClickCount: 0
     property int innerBtnClickCount: 0
     property int tickTenths: 0
@@ -329,7 +331,9 @@ Rectangle {
                             { id: "switch",    label: "M3Switch", icon: "toggle_on" },
                             { id: "slider",    label: "M3Slider", icon: "tune" },
                             { id: "textfield", label: "M3TextField", icon: "edit_note" },
-                            { id: "dialog",    label: "M3Dialog", icon: "wysiwyg" }
+                            { id: "dialog",    label: "M3Dialog", icon: "wysiwyg" },
+                            { id: "navrail",   label: "M3NavRail", icon: "view_sidebar" },
+                            { id: "snackbar",  label: "M3Snackbar", icon: "notifications" }
                         ]
                         delegate: M3Button {
                             required property var modelData
@@ -1440,6 +1444,277 @@ Rectangle {
                         }
                     }
                 }
+
+                // =============================================================
+                // SECTION 9: M3NavigationRail 側邊導覽列（收合／展開、Extended FAB、徽章）
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "navrail"
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        SectionHeader {
+                            title: "9. M3NavigationRail 側邊導覽列"
+                            subtitle: root.lastNavRailEvent
+                        }
+                        M3Button {
+                            variant: "tonal"
+                            size: "xs"
+                            iconName: demoNavRail.expanded ? "menu_open" : "menu"
+                            text: demoNavRail.expanded ? "已展開 (220dp)" : "已收合 (80dp)"
+                            onClicked: demoNavRail.expanded = !demoNavRail.expanded
+                        }
+                        M3Button {
+                            variant: "outlined"
+                            size: "xs"
+                            text: "標籤：" + demoNavRail.labelBehavior
+                            onClicked: {
+                                if (demoNavRail.labelBehavior === "always") demoNavRail.labelBehavior = "selected"
+                                else if (demoNavRail.labelBehavior === "selected") demoNavRail.labelBehavior = "none"
+                                else demoNavRail.labelBehavior = "always"
+                            }
+                        }
+                        M3Button {
+                            variant: "outlined"
+                            size: "xs"
+                            text: "對齊：" + demoNavRail.groupAlignment
+                            onClicked: {
+                                if (demoNavRail.groupAlignment === "top") demoNavRail.groupAlignment = "center"
+                                else if (demoNavRail.groupAlignment === "center") demoNavRail.groupAlignment = "bottom"
+                                else demoNavRail.groupAlignment = "top"
+                            }
+                        }
+                    }
+
+                    // 內嵌互動容器（左側 M3NavigationRail + 右側即時對應內容面板）
+                    Rectangle {
+                        Layout.fillWidth: true
+                        Layout.preferredHeight: M3Spacing.scaled(540)
+                        radius: M3Shape.cardLarge
+                        color: M3Color.surfaceContainerLowest
+                        border.width: 1
+                        border.color: M3Color.outlineVariant
+                        clip: true
+
+                        RowLayout {
+                            anchors.fill: parent
+                            spacing: 0
+
+                            M3NavigationRail {
+                                id: demoNavRail
+                                Layout.fillHeight: true
+                                showExpandButton: true
+                                expanded: false
+                                fabIconName: "add"
+                                fabText: "新增播放清單"
+                                containerColor: M3Color.surfaceContainerLow
+                                items: [
+                                    { label: "首頁",   icon: "home" },
+                                    { label: "音樂庫", icon: "library_music", badge: 12 },
+                                    { label: "通知",   icon: "notifications", badge: 128 },
+                                    { label: "探索",   icon: "explore", showDot: true },
+                                    { label: "已停用", icon: "lock", enabled: false }
+                                ]
+                                footerData: [
+                                    M3Button {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        variant: "text"
+                                        size: "xs"
+                                        enforceTouchTarget: false
+                                        iconName: "settings"
+                                        text: demoNavRail.expanded ? "系統設定" : ""
+                                        onClicked: root.lastNavRailEvent = "點擊底部 footerData「系統設定」按鈕"
+                                    }
+                                ]
+                                onItemClicked: function(idx) {
+                                    root.lastNavRailEvent = "切換導覽項目 #" + idx + "：「" + items[idx].label + "」"
+                                }
+                                onFabClicked: {
+                                    root.lastNavRailEvent = "點擊頂部 FAB（「" + fabText + "」）"
+                                    demoSnackbar.show("已觸發 NavigationRail FAB：新增播放清單", "開啟")
+                                }
+                            }
+
+                            // 右側對應內容預覽面板
+                            Item {
+                                Layout.fillWidth: true
+                                Layout.fillHeight: true
+
+                                ColumnLayout {
+                                    anchors.centerIn: parent
+                                    width: Math.min(parent.width - M3Spacing.xl * 2, M3Spacing.scaled(460))
+                                    spacing: M3Spacing.md
+
+                                    Rectangle {
+                                        Layout.alignment: Qt.AlignHCenter
+                                        width: M3Spacing.scaled(64)
+                                        height: width
+                                        radius: M3Shape.large
+                                        color: M3Color.secondaryContainer
+
+                                        M3Icon {
+                                            anchors.centerIn: parent
+                                            iconName: demoNavRail.items[demoNavRail.currentIndex].icon
+                                            size: M3Spacing.iconLarge
+                                            color: M3Color.onSecondaryContainer
+                                            filled: true
+                                        }
+                                    }
+
+                                    M3Text {
+                                        Layout.fillWidth: true
+                                        text: "目前頁面：" + demoNavRail.items[demoNavRail.currentIndex].label
+                                        role: "headlineSmall"
+                                        emphasized: true
+                                        horizontalAlignment: Text.AlignHCenter
+                                    }
+
+                                    M3Text {
+                                        Layout.fillWidth: true
+                                        text: "狀態：" + (demoNavRail.expanded ? "展開模式 (Extended FAB + 靠右徽章)" : "收合模式 (膠囊指示器 + 右上角徽章)")
+                                              + "\nlabelBehavior: " + demoNavRail.labelBehavior
+                                              + " ｜ groupAlignment: " + demoNavRail.groupAlignment
+                                        role: "bodyMedium"
+                                        textColor: M3Color.onSurfaceVariant
+                                        horizontalAlignment: Text.AlignHCenter
+                                        wrapMode: Text.WordWrap
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // =============================================================
+                // SECTION 10: M3Snackbar 訊息提示列（單／雙行、長動作、FIFO 佇列）
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "snackbar"
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        SectionHeader {
+                            title: "10. M3Snackbar 訊息提示列"
+                            subtitle: root.lastSnackbarEvent
+                        }
+                        M3Button {
+                            variant: "outlined"
+                            size: "xs"
+                            text: "停靠：" + demoSnackbar.horizontalAlignment
+                            onClicked: {
+                                if (demoSnackbar.horizontalAlignment === "center") demoSnackbar.horizontalAlignment = "left"
+                                else if (demoSnackbar.horizontalAlignment === "left") demoSnackbar.horizontalAlignment = "right"
+                                else demoSnackbar.horizontalAlignment = "center"
+                            }
+                        }
+                    }
+
+                    M3Card {
+                        variant: "outlined"
+                        Layout.fillWidth: true
+                        contentItem: ColumnLayout {
+                            spacing: M3Spacing.lg
+
+                            M3Text {
+                                text: "基本樣式、語意圖示、長動作換行與 FIFO 佇列測試"
+                                role: "titleSmall"
+                                textColor: M3Color.onSurfaceVariant
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.sm
+
+                                M3Button {
+                                    variant: "filled"
+                                    iconName: "notifications"
+                                    text: "基礎訊息"
+                                    onClicked: demoSnackbar.show("已儲存音場設定並即時套用")
+                                }
+
+                                M3Button {
+                                    variant: "tonal"
+                                    iconName: "undo"
+                                    text: "復原動作 + 關閉鈕"
+                                    onClicked: demoSnackbar.show("已從播放清單移除 1 首曲目", "復原", {
+                                        showCloseIcon: true,
+                                        iconName: "delete",
+                                        duration: 5000,
+                                        actionCallback: function() {
+                                            root.lastSnackbarEvent = "Snackbar 回呼：已執行「復原」移除曲目"
+                                        }
+                                    })
+                                }
+
+                                M3Button {
+                                    variant: "tonal"
+                                    iconName: "check_circle"
+                                    text: "成功狀態圖示"
+                                    onClicked: demoSnackbar.show("韌體更新已完成，目前版本 v2.4.1", "", {
+                                        iconName: "check_circle",
+                                        iconColor: M3Color.successContainer,
+                                        showCloseIcon: true
+                                    })
+                                }
+
+                                M3Button {
+                                    variant: "outlined"
+                                    iconName: "wrap_text"
+                                    text: "長動作換行 (longerAction)"
+                                    onClicked: demoSnackbar.show("偵測到新的 96kHz USB DAC 音訊裝置，是否切換為預設輸出？", "立即切換輸出裝置", {
+                                        longerAction: true,
+                                        showCloseIcon: true,
+                                        duration: 6000
+                                    })
+                                }
+
+                                M3Button {
+                                    variant: "outlined"
+                                    iconName: "queue"
+                                    text: "連續推入 3 則 (FIFO 佇列)"
+                                    onClicked: {
+                                        demoSnackbar.show("佇列訊息 1 / 3：正在連線至 DAC 裝置…", "", { duration: 1800 })
+                                        demoSnackbar.show("佇列訊息 2 / 3：正在同步取樣率 96kHz…", "", { duration: 1800 })
+                                        demoSnackbar.show("佇列訊息 3 / 3：全部初始化完成！", "確認", {
+                                            duration: 3500,
+                                            iconName: "check_circle",
+                                            iconColor: M3Color.successContainer
+                                        })
+                                        root.lastSnackbarEvent = "已推入 3 則訊息至 FIFO 佇列，將依序播放"
+                                    }
+                                }
+
+                                M3Button {
+                                    variant: "outlined"
+                                    iconName: "push_pin"
+                                    text: "常駐提示 (duration: 0)"
+                                    onClicked: demoSnackbar.show("離線模式：網路斷線中，請手動關閉或點選重試", "重試", {
+                                        duration: 0,
+                                        showCloseIcon: true,
+                                        iconName: "wifi_off",
+                                        replace: true
+                                    })
+                                }
+
+                                M3Button {
+                                    variant: "text"
+                                    iconName: "clear_all"
+                                    text: "清空佇列並關閉"
+                                    onClicked: {
+                                        demoSnackbar.clearQueue()
+                                        root.lastSnackbarEvent = "已清空 Snackbar 佇列並關閉目前提示"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }
@@ -1568,5 +1843,18 @@ Rectangle {
         confirmText: "我知道了"
         confirmVariant: "filled"
         onAccepted: root.lastDialogEvent = "長內容對話框：已確認閱讀更新說明"
+    }
+
+    // =========================================================================
+    // 5. M3Snackbar 全域提示列實例（透過 T.Overlay.overlay 浮動於視窗底部）
+    // =========================================================================
+    M3Snackbar {
+        id: demoSnackbar
+        onActionTriggered: function(actionText) {
+            root.lastSnackbarEvent = "Snackbar 動作觸發：「" + actionText + "」"
+        }
+        onDismissed: function(byUser) {
+            root.lastSnackbarEvent = byUser ? "Snackbar：由使用者關閉" : "Snackbar：倒數結束自動關閉"
+        }
     }
 }

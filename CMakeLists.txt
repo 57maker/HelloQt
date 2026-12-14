@@ -46,8 +46,10 @@ qt_add_qml_module(${PROJECT_NAME}
         qml/AppTheme/M3Dialog.qml
         qml/AppTheme/M3Icon.qml
         qml/AppTheme/M3Motion.qml
+        qml/AppTheme/M3NavigationRail.qml
         qml/AppTheme/M3Shape.qml
         qml/AppTheme/M3Slider.qml
+        qml/AppTheme/M3Snackbar.qml
         qml/AppTheme/M3Spacing.qml
         qml/AppTheme/M3StateLayer.qml
         qml/AppTheme/M3Switch.qml
