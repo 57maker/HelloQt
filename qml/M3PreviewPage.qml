@@ -8,7 +8,7 @@ Rectangle {
     // =========================================================================
     // 1. 預覽頁內部狀態與輔助函式
     // =========================================================================
-    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card"
+    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card" | "switch" | "slider"
     property string lastButtonEvent: "點擊任一按鈕或以 Tab / Space 鍵盤操作測試互動"
     property int cardClickCount: 0
     property int innerBtnClickCount: 0
@@ -323,7 +323,9 @@ Rectangle {
                             { id: "color",  label: "M3Color 色票", icon: "palette" },
                             { id: "type",   label: "30 組字階", icon: "text_fields" },
                             { id: "button", label: "M3Button", icon: "smart_button" },
-                            { id: "card",   label: "M3Card 實戰", icon: "dashboard" }
+                            { id: "card",   label: "M3Card 實戰", icon: "dashboard" },
+                            { id: "switch", label: "M3Switch", icon: "toggle_on" },
+                            { id: "slider", label: "M3Slider", icon: "tune" }
                         ]
                         delegate: M3Button {
                             required property var modelData
@@ -333,7 +335,10 @@ Rectangle {
                             iconName: modelData.icon
                             iconFilled: root.activeSection === modelData.id
                             text: modelData.label
-                            onClicked: root.activeSection = modelData.id
+                            onClicked: {
+                                root.activeSection = modelData.id
+                                scroller.contentY = 0
+                            }
                         }
                     }
                 }
@@ -864,6 +869,330 @@ Rectangle {
                                     variant: "filled"
                                     iconName: "equalizer"
                                     text: "音場設定"
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // =============================================================
+                // SECTION 5: M3Switch 開關（三段圓球形變、雙圖示與停用狀態）
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "switch"
+
+                    SectionHeader {
+                        title: "5. M3Switch 開關元件"
+                        subtitle: "驗證 16dp / 24dp / 28dp 三段圓球形變、40dp 狀態層、圖示模式與鍵盤焦點框"
+                    }
+
+                    M3Card {
+                        variant: "outlined"
+                        Layout.fillWidth: true
+                        contentItem: ColumnLayout {
+                            spacing: M3Spacing.lg
+
+                            // 5-A. 標準樣式（預設 checked 顯示 check，unchecked 為 16dp 圓球）
+                            M3Text { text: "標準樣式（長按觀察 28dp 按壓形變，拖曳驗證即時跟手）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.xl
+
+                                M3Switch {
+                                    id: swBluetooth
+                                    checked: true
+                                    text: checked ? "藍牙音訊：已開啟" : "藍牙音訊：已關閉"
+                                }
+                                M3Switch {
+                                    id: swAutoBrightness
+                                    checked: false
+                                    text: checked ? "自動亮度：開" : "自動亮度：關"
+                                }
+                                RowLayout {
+                                    spacing: M3Spacing.sm
+                                    M3Text { text: "無標籤純開關"; role: "bodyMedium"; textColor: M3Color.onSurfaceVariant }
+                                    M3Switch { checked: true }
+                                    M3Switch { checked: false }
+                                }
+                            }
+
+                            // 5-B. 雙圖示、自訂圖示與無圖示模式
+                            M3Text { text: "圖示模式（雙圖示 24dp / 自訂圖示 / 純圓球無圖示）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.xl
+
+                                M3Switch {
+                                    checked: false
+                                    uncheckedIconName: "close"
+                                    text: "雙圖示 (check / close)"
+                                }
+                                M3Switch {
+                                    checked: true
+                                    checkedIconName: "notifications"
+                                    uncheckedIconName: "notifications_off"
+                                    text: checked ? "通知提示：開啟" : "通知提示：靜音"
+                                }
+                                M3Switch {
+                                    checked: true
+                                    showIcons: false
+                                    text: "無圖示純形變 (showIcons: false)"
+                                }
+                            }
+
+                            // 5-C. Disabled 停用狀態
+                            M3Text { text: "Disabled 停用狀態"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.xl
+
+                                M3Switch {
+                                    enabled: false
+                                    checked: false
+                                    text: "停用（關）"
+                                }
+                                M3Switch {
+                                    enabled: false
+                                    checked: true
+                                    text: "停用（開）"
+                                }
+                                M3Switch {
+                                    enabled: false
+                                    checked: false
+                                    uncheckedIconName: "close"
+                                    text: "停用（雙圖示）"
+                                }
+                            }
+                        }
+                    }
+                }
+
+                // =============================================================
+                // SECTION 6: M3Slider 滑桿（Expressive 斷開軌道、尺寸、刻度與數值膠囊）
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "slider"
+
+                    SectionHeader {
+                        title: "6. M3Slider 滑桿元件"
+                        subtitle: "驗證斷開式雙段軌道、4dp↔2dp 拉柄動畫、懸浮數值膠囊、停止點與離散刻度"
+                    }
+
+                    M3Card {
+                        variant: "outlined"
+                        Layout.fillWidth: true
+                        contentItem: ColumnLayout {
+                            spacing: M3Spacing.lg
+
+                            // 6-A. 3 種 Expressive 軌道尺寸
+                            M3Text { text: "3 種軌道尺寸（xs 16dp / sm 24dp / md 40dp，按住拖曳顯示數值膠囊）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.md
+
+                                // XS (16dp)
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: M3Spacing.xxs
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        M3Text { text: "XS (16dp 標準預設)"; role: "labelLarge"; textColor: M3Color.onSurface }
+                                        Item { Layout.fillWidth: true }
+                                        M3Text {
+                                            text: Math.round(sliderXs.value) + "%"
+                                            role: "labelLarge"
+                                            emphasized: true
+                                            tabular: true
+                                            textColor: M3Color.primary
+                                        }
+                                    }
+                                    M3Slider {
+                                        id: sliderXs
+                                        Layout.fillWidth: true
+                                        size: "xs"
+                                        from: 0
+                                        to: 100
+                                        value: 38
+                                        valueFormatter: function(v) { return Math.round(v) + "%" }
+                                    }
+                                }
+
+                                // SM (24dp)
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: M3Spacing.xxs
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        M3Text { text: "SM (24dp 中型軌道)"; role: "labelLarge"; textColor: M3Color.onSurface }
+                                        Item { Layout.fillWidth: true }
+                                        M3Text {
+                                            text: Math.round(sliderSm.value) + "%"
+                                            role: "labelLarge"
+                                            emphasized: true
+                                            tabular: true
+                                            textColor: M3Color.primary
+                                        }
+                                    }
+                                    M3Slider {
+                                        id: sliderSm
+                                        Layout.fillWidth: true
+                                        size: "sm"
+                                        from: 0
+                                        to: 100
+                                        value: 62
+                                        valueFormatter: function(v) { return Math.round(v) + "%" }
+                                    }
+                                }
+
+                                // MD (40dp)
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    spacing: M3Spacing.xxs
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        M3Icon { iconName: "volume_up"; size: M3Spacing.iconSmall; color: M3Color.primary; filled: true }
+                                        M3Text { text: "MD (40dp 主音量強調軌道)"; role: "labelLarge"; textColor: M3Color.onSurface }
+                                        Item { Layout.fillWidth: true }
+                                        M3Text {
+                                            text: Math.round(sliderMd.value) + "%"
+                                            role: "titleMedium"
+                                            emphasized: true
+                                            tabular: true
+                                            textColor: M3Color.primary
+                                        }
+                                    }
+                                    M3Slider {
+                                        id: sliderMd
+                                        Layout.fillWidth: true
+                                        size: "md"
+                                        from: 0
+                                        to: 100
+                                        value: 74
+                                        valueFormatter: function(v) { return Math.round(v) + "%" }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: M3Spacing.dividerThickness
+                                color: M3Color.outlineVariant
+                            }
+
+                            // 6-B. 離散分段模式（stepSize > 0 自動繪製刻度點）
+                            M3Text { text: "離散分段模式（stepSize > 0，軌道顯示刻度點與自訂格式化）"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: M3Spacing.isCompact ? 1 : 2
+                                columnSpacing: M3Spacing.lg
+                                rowSpacing: M3Spacing.md
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    spacing: M3Spacing.xxs
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        M3Text { text: "EQ 增益 (-12 ~ +12 dB, step 2)"; role: "labelMedium"; textColor: M3Color.onSurface }
+                                        Item { Layout.fillWidth: true }
+                                        M3Text {
+                                            text: (sliderEq.value > 0 ? "+" : "") + Math.round(sliderEq.value) + " dB"
+                                            role: "labelLarge"
+                                            emphasized: true
+                                            tabular: true
+                                            textColor: M3Color.primary
+                                        }
+                                    }
+                                    M3Slider {
+                                        id: sliderEq
+                                        Layout.fillWidth: true
+                                        size: "sm"
+                                        from: -12
+                                        to: 12
+                                        stepSize: 2
+                                        value: 4
+                                        valueFormatter: function(v) { return (v > 0 ? "+" : "") + Math.round(v) + " dB" }
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    spacing: M3Spacing.xxs
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        M3Text { text: "播放倍速 (0.5x ~ 2.0x, step 0.25)"; role: "labelMedium"; textColor: M3Color.onSurface }
+                                        Item { Layout.fillWidth: true }
+                                        M3Text {
+                                            text: sliderSpeed.value.toFixed(2) + "x"
+                                            role: "labelLarge"
+                                            emphasized: true
+                                            tabular: true
+                                            textColor: M3Color.primary
+                                        }
+                                    }
+                                    M3Slider {
+                                        id: sliderSpeed
+                                        Layout.fillWidth: true
+                                        size: "xs"
+                                        from: 0.5
+                                        to: 2.0
+                                        stepSize: 0.25
+                                        value: 1.25
+                                        valueFormatter: function(v) { return v.toFixed(2) + "x" }
+                                    }
+                                }
+                            }
+
+                            Rectangle {
+                                Layout.fillWidth: true
+                                Layout.preferredHeight: M3Spacing.dividerThickness
+                                color: M3Color.outlineVariant
+                            }
+
+                            // 6-C. 精簡模式（隱藏膠囊與停止點）與 Disabled 狀態
+                            M3Text { text: "精簡選項與 Disabled 停用狀態"; role: "titleSmall"; textColor: M3Color.onSurfaceVariant }
+
+                            GridLayout {
+                                Layout.fillWidth: true
+                                columns: M3Spacing.isCompact ? 1 : 2
+                                columnSpacing: M3Spacing.lg
+                                rowSpacing: M3Spacing.md
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    spacing: M3Spacing.xxs
+                                    M3Text { text: "隱藏數值膠囊與停止點"; role: "labelMedium"; textColor: M3Color.onSurfaceVariant }
+                                    M3Slider {
+                                        Layout.fillWidth: true
+                                        from: 0
+                                        to: 100
+                                        value: 45
+                                        showValueLabel: false
+                                        showStopIndicator: false
+                                    }
+                                }
+
+                                ColumnLayout {
+                                    Layout.fillWidth: true
+                                    Layout.preferredWidth: 0
+                                    spacing: M3Spacing.xxs
+                                    M3Text { text: "Disabled 停用狀態（離散刻度）"; role: "labelMedium"; textColor: M3Color.onSurfaceVariant }
+                                    M3Slider {
+                                        Layout.fillWidth: true
+                                        enabled: false
+                                        from: 0
+                                        to: 100
+                                        stepSize: 20
+                                        value: 60
+                                    }
                                 }
                             }
                         }
