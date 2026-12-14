@@ -6,6 +6,8 @@
 
 int main(int argc, char *argv[])
 {
+    qunsetenv("QT_QPA_PLATFORMTHEME"); // disable qt6ct theme plugin
+
     QGuiApplication app(argc, argv);
 
     // 載入內嵌的 Noto Sans TC 字型並設為全域預設字型
