@@ -8,8 +8,9 @@ Rectangle {
     // =========================================================================
     // 1. 預覽頁內部狀態與輔助函式
     // =========================================================================
-    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card" | "switch" | "slider" | "textfield"
+    property string activeSection: "all" // "all" | "color" | "type" | "button" | "card" | "switch" | "slider" | "textfield" | "dialog"
     property string lastButtonEvent: "點擊任一按鈕或以 Tab / Space 鍵盤操作測試互動"
+    property string lastDialogEvent: "點擊下方按鈕開啟不同類型的 M3Dialog（支援 Esc 或點擊遮罩關閉）"
     property int cardClickCount: 0
     property int innerBtnClickCount: 0
     property int tickTenths: 0
@@ -327,7 +328,8 @@ Rectangle {
                             { id: "card",   label: "M3Card 實戰", icon: "dashboard" },
                             { id: "switch",    label: "M3Switch", icon: "toggle_on" },
                             { id: "slider",    label: "M3Slider", icon: "tune" },
-                            { id: "textfield", label: "M3TextField", icon: "edit_note" }
+                            { id: "textfield", label: "M3TextField", icon: "edit_note" },
+                            { id: "dialog",    label: "M3Dialog", icon: "wysiwyg" }
                         ]
                         delegate: M3Button {
                             required property var modelData
@@ -1375,7 +1377,196 @@ Rectangle {
                         }
                     }
                 }
+
+                // =============================================================
+                // SECTION 8: M3Dialog 對話框（基礎警告、Hero 圖示、複合表單與捲動）
+                // =============================================================
+                ColumnLayout {
+                    Layout.fillWidth: true
+                    spacing: M3Spacing.md
+                    visible: root.activeSection === "all" || root.activeSection === "dialog"
+
+                    SectionHeader {
+                        title: "8. M3Dialog 對話框元件"
+                        subtitle: root.lastDialogEvent
+                    }
+
+                    M3Card {
+                        variant: "outlined"
+                        Layout.fillWidth: true
+                        contentItem: ColumnLayout {
+                            spacing: M3Spacing.lg
+
+                            M3Text {
+                                text: "點擊開啟 4 種常見 M3 對話框情境（驗證 Scrim 遮罩、Expressive 進出場動效、表單插槽與自動捲動分隔線）"
+                                role: "titleSmall"
+                                textColor: M3Color.onSurfaceVariant
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+
+                            Flow {
+                                Layout.fillWidth: true
+                                spacing: M3Spacing.sm
+
+                                M3Button {
+                                    variant: "filled"
+                                    iconName: "info"
+                                    text: "基礎確認對話框"
+                                    onClicked: basicDialog.open()
+                                }
+
+                                M3Button {
+                                    variant: "tonal"
+                                    iconName: "delete"
+                                    text: "Hero 圖示 + 額外按鈕"
+                                    onClicked: heroDialog.open()
+                                }
+
+                                M3Button {
+                                    variant: "elevated"
+                                    iconName: "tune"
+                                    text: "複合表單對話框"
+                                    onClicked: formDialog.open()
+                                }
+
+                                M3Button {
+                                    variant: "outlined"
+                                    iconName: "article"
+                                    text: "長內容捲動對話框"
+                                    onClicked: scrollableDialog.open()
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+
+    // =========================================================================
+    // 4. M3Dialog 預覽實例（掛載於頁面根層，透過 Overlay.overlay 置中顯示）
+    // =========================================================================
+
+    // 4-1. 基礎確認對話框（無圖示、左對齊標題、text 確認鈕）
+    M3Dialog {
+        id: basicDialog
+        title: "重新啟動音訊引擎？"
+        message: "切換取樣率設定後將短暫中斷目前播放約 0.5 秒，並自動套用新的濾波器參數。"
+        cancelText: "稍後再說"
+        confirmText: "立即重啟"
+        onAccepted: root.lastDialogEvent = "基礎對話框：已點擊「立即重啟」"
+        onRejected: root.lastDialogEvent = "基礎對話框：已取消操作"
+    }
+
+    // 4-2. Hero 圖示警告對話框 + Filled 確認鈕 + extraActions
+    M3Dialog {
+        id: heroDialog
+        iconName: "delete_forever"
+        iconColor: M3Color.error
+        title: "清除所有自訂等化器設定？"
+        message: "此操作會移除 6 組已儲存的 EQ 預設檔並還原為原廠平直曲線，刪除後無法復原。"
+        cancelText: "取消"
+        confirmText: "確定清除"
+        confirmVariant: "filled"
+        extraActions: [
+            M3Button {
+                variant: "text"
+                text: "先匯出備份"
+                onClicked: {
+                    root.lastDialogEvent = "Hero 對話框：已觸發 extraActions「先匯出備份」"
+                    heroDialog.close()
+                }
+            }
+        ]
+        onAccepted: root.lastDialogEvent = "Hero 對話框：已確認清除 EQ 設定"
+        onRejected: root.lastDialogEvent = "Hero 對話框：已取消清除"
+    }
+
+    // 4-3. 複合表單對話框（default bodyData + closeOnAccept 手動驗證）
+    M3Dialog {
+        id: formDialog
+        iconName: "speaker"
+        iconColor: M3Color.primary
+        title: "新增輸出裝置設定"
+        message: "請填寫裝置識別名稱與預設輸出參數："
+        cancelText: "取消"
+        confirmText: "儲存設定"
+        confirmVariant: "tonal"
+        closeOnAccept: false
+        showDividers: true
+
+        M3TextField {
+            id: dlgDeviceName
+            Layout.fillWidth: true
+            variant: "outlined"
+            label: "裝置名稱"
+            placeholderText: "至少輸入 2 個字元"
+            text: "書房 DAC"
+            clearable: true
+            error: text.trim().length < 2
+            errorText: error ? "裝置名稱至少需 2 個字元" : ""
+            reserveSupportingSpace: true
+        }
+
+        M3Switch {
+            id: dlgHiResSwitch
+            checked: true
+            text: checked ? "啟用 96kHz 無損直通" : "使用標準 48kHz 輸出"
+        }
+
+        ColumnLayout {
+            Layout.fillWidth: true
+            spacing: M3Spacing.xxs
+            RowLayout {
+                Layout.fillWidth: true
+                M3Text { text: "預設開機音量"; role: "labelLarge"; textColor: M3Color.onSurface }
+                Item { Layout.fillWidth: true }
+                M3Text {
+                    text: Math.round(dlgVolumeSlider.value) + "%"
+                    role: "labelLarge"
+                    emphasized: true
+                    tabular: true
+                    textColor: M3Color.primary
+                }
+            }
+            M3Slider {
+                id: dlgVolumeSlider
+                Layout.fillWidth: true
+                size: "xs"
+                from: 0
+                to: 100
+                value: 40
+            }
+        }
+
+        onAccepted: {
+            if (dlgDeviceName.text.trim().length < 2) {
+                root.lastDialogEvent = "表單對話框：驗證未通過，保持開啟等待修正"
+                return
+            }
+            root.lastDialogEvent = "表單對話框：已儲存「" + dlgDeviceName.text.trim() + "」("
+                + (dlgHiResSwitch.checked ? "96kHz" : "48kHz") + ", 音量 "
+                + Math.round(dlgVolumeSlider.value) + "%)"
+            formDialog.close()
+        }
+        onRejected: root.lastDialogEvent = "表單對話框：已取消新增裝置"
+    }
+
+    // 4-4. 長內容可捲動對話框（超出 _maxBodyHeight 自動顯示上下分隔線並啟用捲動）
+    M3Dialog {
+        id: scrollableDialog
+        title: "M3 Expressive 系統更新說明"
+        message: "以下為本次元件庫整合項目與操作摘要（內容超出可視高度時將自動啟用內部捲動並顯示上下分隔線）：\n\n"
+            + "1. M3Color：整合官方 CAM16 / HCT 色彩引擎，支援 Spec 2025 / 2021、5 階表面色階、Fixed 角色與語意狀態色調和。\n\n"
+            + "2. M3Typography & M3Text：完整 15 種字階 × Baseline / Emphasized 共 30 組字型，內建中文行高補強與等寬數字切換。\n\n"
+            + "3. M3Button & M3Card：支援 5 種按鈕變體、Expressive 圓角形變、水波紋狀態層與 3 種卡片表面層級。\n\n"
+            + "4. M3Switch & M3Slider：支援 16dp / 24dp / 28dp 三段圓球形變、斷開式雙段軌道、離散刻度點與懸浮數值膠囊。\n\n"
+            + "5. M3TextField & M3Dialog：支援 Filled / Outlined 透明缺口浮動標籤、前後綴驗證、Modal Scrim 遮罩與自動捲動對話框。\n\n"
+            + "6. 鍵盤與無障礙：所有互動元件均支援 Tab 鍵盤焦點巡覽、Focus Ring 指示框與 48dp 最小觸控熱區。"
+        cancelText: ""
+        confirmText: "我知道了"
+        confirmVariant: "filled"
+        onAccepted: root.lastDialogEvent = "長內容對話框：已確認閱讀更新說明"
     }
 }

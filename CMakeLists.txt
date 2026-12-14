@@ -43,6 +43,7 @@ qt_add_qml_module(${PROJECT_NAME}
         qml/AppTheme/M3Button.qml
         qml/AppTheme/M3Card.qml
         qml/AppTheme/M3Color.qml
+        qml/AppTheme/M3Dialog.qml
         qml/AppTheme/M3Icon.qml
         qml/AppTheme/M3Motion.qml
         qml/AppTheme/M3Shape.qml
