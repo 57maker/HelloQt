@@ -64,47 +64,83 @@ QtObject {
     }
 
     // =========================================================================
+    // 2.5 內部 on* 角色容器（避開 QML 同物件上 property foo 與 onFoo: 訊號處理器命名衝突）
+    // =========================================================================
+    readonly property QtObject _onRoles: QtObject {
+        id: onRoles
+
+        readonly property color onPrimary:               root._toColor(root._theme.roles.onPrimary)
+        readonly property color onPrimaryContainer:      root._toColor(root._theme.roles.onPrimaryContainer)
+        readonly property color onPrimaryFixed:          root._toColor(root._theme.roles.onPrimaryFixed)
+        readonly property color onPrimaryFixedVariant:   root._toColor(root._theme.roles.onPrimaryFixedVariant)
+
+        readonly property color onSecondary:             root._toColor(root._theme.roles.onSecondary)
+        readonly property color onSecondaryContainer:    root._toColor(root._theme.roles.onSecondaryContainer)
+        readonly property color onSecondaryFixed:        root._toColor(root._theme.roles.onSecondaryFixed)
+        readonly property color onSecondaryFixedVariant: root._toColor(root._theme.roles.onSecondaryFixedVariant)
+
+        readonly property color onTertiary:              root._toColor(root._theme.roles.onTertiary)
+        readonly property color onTertiaryContainer:     root._toColor(root._theme.roles.onTertiaryContainer)
+        readonly property color onTertiaryFixed:         root._toColor(root._theme.roles.onTertiaryFixed)
+        readonly property color onTertiaryFixedVariant:  root._toColor(root._theme.roles.onTertiaryFixedVariant)
+
+        readonly property color onError:                 root._toColor(root._theme.roles.onError)
+        readonly property color onErrorContainer:        root._toColor(root._theme.roles.onErrorContainer)
+
+        readonly property color onSurface:               root._toColor(root._theme.roles.onSurface)
+        readonly property color onSurfaceVariant:        root._toColor(root._theme.roles.onSurfaceVariant)
+        readonly property color onBackground:            root._toColor(root._theme.roles.onBackground)
+
+        readonly property color onSuccess:               root._toColor(root._theme.roles.onSuccess)
+        readonly property color onSuccessContainer:      root._toColor(root._theme.roles.onSuccessContainer)
+        readonly property color onWarning:               root._toColor(root._theme.roles.onWarning)
+        readonly property color onWarningContainer:      root._toColor(root._theme.roles.onWarningContainer)
+        readonly property color onInfo:                  root._toColor(root._theme.roles.onInfo)
+        readonly property color onInfoContainer:         root._toColor(root._theme.roles.onInfoContainer)
+    }
+
+    // =========================================================================
     // 3. M3 核心語意色角色（Primary / Secondary / Tertiary / Error + Fixed）
     // =========================================================================
 
     // --- Primary ---
     readonly property color primary:               _toColor(_theme.roles.primary)
-    readonly property color onPrimary:             _toColor(_theme.roles.onPrimary)
+    readonly property alias onPrimary:             onRoles.onPrimary
     readonly property color primaryContainer:      _toColor(_theme.roles.primaryContainer)
-    readonly property color onPrimaryContainer:    _toColor(_theme.roles.onPrimaryContainer)
+    readonly property alias onPrimaryContainer:    onRoles.onPrimaryContainer
     readonly property color primaryDim:            _toColor(_theme.roles.primaryDim) // Spec 2025
     readonly property color primaryFixed:          _toColor(_theme.roles.primaryFixed)
     readonly property color primaryFixedDim:       _toColor(_theme.roles.primaryFixedDim)
-    readonly property color onPrimaryFixed:        _toColor(_theme.roles.onPrimaryFixed)
-    readonly property color onPrimaryFixedVariant: _toColor(_theme.roles.onPrimaryFixedVariant)
+    readonly property alias onPrimaryFixed:        onRoles.onPrimaryFixed
+    readonly property alias onPrimaryFixedVariant: onRoles.onPrimaryFixedVariant
 
     // --- Secondary ---
     readonly property color secondary:               _toColor(_theme.roles.secondary)
-    readonly property color onSecondary:             _toColor(_theme.roles.onSecondary)
+    readonly property alias onSecondary:             onRoles.onSecondary
     readonly property color secondaryContainer:      _toColor(_theme.roles.secondaryContainer)
-    readonly property color onSecondaryContainer:    _toColor(_theme.roles.onSecondaryContainer)
+    readonly property alias onSecondaryContainer:    onRoles.onSecondaryContainer
     readonly property color secondaryDim:            _toColor(_theme.roles.secondaryDim) // Spec 2025
     readonly property color secondaryFixed:          _toColor(_theme.roles.secondaryFixed)
     readonly property color secondaryFixedDim:       _toColor(_theme.roles.secondaryFixedDim)
-    readonly property color onSecondaryFixed:        _toColor(_theme.roles.onSecondaryFixed)
-    readonly property color onSecondaryFixedVariant: _toColor(_theme.roles.onSecondaryFixedVariant)
+    readonly property alias onSecondaryFixed:        onRoles.onSecondaryFixed
+    readonly property alias onSecondaryFixedVariant: onRoles.onSecondaryFixedVariant
 
     // --- Tertiary ---
     readonly property color tertiary:               _toColor(_theme.roles.tertiary)
-    readonly property color onTertiary:             _toColor(_theme.roles.onTertiary)
+    readonly property alias onTertiary:             onRoles.onTertiary
     readonly property color tertiaryContainer:      _toColor(_theme.roles.tertiaryContainer)
-    readonly property color onTertiaryContainer:    _toColor(_theme.roles.onTertiaryContainer)
+    readonly property alias onTertiaryContainer:    onRoles.onTertiaryContainer
     readonly property color tertiaryDim:            _toColor(_theme.roles.tertiaryDim) // Spec 2025
     readonly property color tertiaryFixed:          _toColor(_theme.roles.tertiaryFixed)
     readonly property color tertiaryFixedDim:       _toColor(_theme.roles.tertiaryFixedDim)
-    readonly property color onTertiaryFixed:        _toColor(_theme.roles.onTertiaryFixed)
-    readonly property color onTertiaryFixedVariant: _toColor(_theme.roles.onTertiaryFixedVariant)
+    readonly property alias onTertiaryFixed:        onRoles.onTertiaryFixed
+    readonly property alias onTertiaryFixedVariant: onRoles.onTertiaryFixedVariant
 
     // --- Error ---
     readonly property color error:            _toColor(_theme.roles.error)
-    readonly property color onError:          _toColor(_theme.roles.onError)
+    readonly property alias onError:          onRoles.onError
     readonly property color errorContainer:   _toColor(_theme.roles.errorContainer)
-    readonly property color onErrorContainer: _toColor(_theme.roles.onErrorContainer)
+    readonly property alias onErrorContainer: onRoles.onErrorContainer
     readonly property color errorDim:         _toColor(_theme.roles.errorDim) // Spec 2025
 
     // =========================================================================
@@ -120,8 +156,8 @@ QtObject {
     readonly property color surfaceContainerHighest: _toColor(_theme.roles.surfaceContainerHighest)
     readonly property color surfaceTint:             _toColor(_theme.roles.surfaceTint)
 
-    readonly property color onSurface:        _toColor(_theme.roles.onSurface)
-    readonly property color onSurfaceVariant: _toColor(_theme.roles.onSurfaceVariant)
+    readonly property alias onSurface:        onRoles.onSurface
+    readonly property alias onSurfaceVariant: onRoles.onSurfaceVariant
 
     readonly property color outline:        _toColor(_theme.roles.outline)
     readonly property color outlineVariant: _toColor(_theme.roles.outlineVariant)
@@ -135,33 +171,33 @@ QtObject {
 
     // 舊版相容別名
     readonly property color background:     _toColor(_theme.roles.background)
-    readonly property color onBackground:   _toColor(_theme.roles.onBackground)
+    readonly property alias onBackground:   onRoles.onBackground
     readonly property color surfaceVariant: _toColor(_theme.roles.surfaceVariant)
 
     // =========================================================================
     // 5. 擴充語意狀態色（Success / Warning / Info，經 HCT 與 Harmonization 計算）
     // =========================================================================
     readonly property color success:            _toColor(_theme.roles.success)
-    readonly property color onSuccess:          _toColor(_theme.roles.onSuccess)
+    readonly property alias onSuccess:          onRoles.onSuccess
     readonly property color successContainer:   _toColor(_theme.roles.successContainer)
-    readonly property color onSuccessContainer: _toColor(_theme.roles.onSuccessContainer)
+    readonly property alias onSuccessContainer: onRoles.onSuccessContainer
 
     readonly property color warning:            _toColor(_theme.roles.warning)
-    readonly property color onWarning:          _toColor(_theme.roles.onWarning)
+    readonly property alias onWarning:          onRoles.onWarning
     readonly property color warningContainer:   _toColor(_theme.roles.warningContainer)
-    readonly property color onWarningContainer: _toColor(_theme.roles.onWarningContainer)
+    readonly property alias onWarningContainer: onRoles.onWarningContainer
 
     readonly property color info:            _toColor(_theme.roles.info)
-    readonly property color onInfo:          _toColor(_theme.roles.onInfo)
+    readonly property alias onInfo:          onRoles.onInfo
     readonly property color infoContainer:   _toColor(_theme.roles.infoContainer)
-    readonly property color onInfoContainer: _toColor(_theme.roles.onInfoContainer)
+    readonly property alias onInfoContainer: onRoles.onInfoContainer
 
     // =========================================================================
     // 6. Disabled 狀態權杖與 M3 State Layer 互動疊層工具
     // =========================================================================
-    readonly property color disabledContainer: Qt.rgba(onSurface.r, onSurface.g, onSurface.b, 0.12)
-    readonly property color disabledContent:   Qt.rgba(onSurface.r, onSurface.g, onSurface.b, 0.38)
-    readonly property color disabledOutline:   Qt.rgba(onSurface.r, onSurface.g, onSurface.b, 0.12)
+    readonly property color disabledContainer: Qt.rgba(onRoles.onSurface.r, onRoles.onSurface.g, onRoles.onSurface.b, 0.12)
+    readonly property color disabledContent:   Qt.rgba(onRoles.onSurface.r, onRoles.onSurface.g, onRoles.onSurface.b, 0.38)
+    readonly property color disabledOutline:   Qt.rgba(onRoles.onSurface.r, onRoles.onSurface.g, onRoles.onSurface.b, 0.12)
 
     // M3 標準互動狀態層透明度（Hover 8% / Focus 10% / Pressed 10% / Dragged 16%）
     readonly property real stateHoverOpacity:   0.08
