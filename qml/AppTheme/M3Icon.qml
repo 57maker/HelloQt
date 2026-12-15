@@ -21,7 +21,7 @@ Item {
     property int weight: 400                    // wght: 100 ~ 700（M3 標準 400）
     property int grade: M3Color.isDark ? -25 : 0 // GRAD: 深色模式預設 -25 避免發光膨脹
     property real opticalSize: Math.max(20, Math.min(48, Math.round(size / Math.max(0.1, M3Spacing.uiScale))))
-    property bool animateFill: true
+    property bool animateFill: false
 
     property real _fillValue: filled ? 1.0 : 0.0
     Behavior on _fillValue {
@@ -43,7 +43,7 @@ Item {
         color: root.enabled ? root.color : M3Color.disabledContent
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
-        renderType: Text.QtRendering
+        renderType: Text.NativeRendering
 
         font.family: root.fontFamily
         font.pixelSize: root.size
